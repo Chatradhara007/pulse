@@ -2,7 +2,7 @@
 
 export const MATCH_SELECT = `
   id, tournament_id, category_id, stage, round_label, court, scheduled_at, played_on, status,
-  sets, games_a, games_b, live_state, version, result, winner, result_note,
+  sets, games_a, games_b, live_state, version, result, winner, result_note, scoring,
   video_url, void_reason, started_at, finished_at, entry_a, entry_b, draw_id, group_label, draw_round, bracket_node,
   a1p:players!matches_a1_fkey(id, full_name), a2p:players!matches_a2_fkey(id, full_name),
   b1p:players!matches_b1_fkey(id, full_name), b2p:players!matches_b2_fkey(id, full_name),
@@ -26,6 +26,8 @@ export interface MatchRow {
   scheduled_at: string | null;
   played_on: string;
   status: "scheduled" | "live" | "final" | "voided";
+  /** this match's own rules (knockout / final); null = the category's */
+  scoring: Scoring | null;
   sets: [number, number][];
   games_a: number;
   games_b: number;
@@ -45,7 +47,7 @@ export interface MatchRow {
   draw_round: number | null;
   bracket_node: string | null;
   a1p: PlayerRef; a2p: PlayerRef; b1p: PlayerRef; b2p: PlayerRef;
-  tournament_categories: { division: "MD" | "WD" | "XD"; level: "beginner" | "medium" | "pro"; scoring: Scoring } | null;
+  tournament_categories: { division: "MD" | "WD" | "XD" | "OD"; level: "beginner" | "medium" | "pro"; scoring: Scoring } | null;
   tournaments: { id: string; name: string } | null;
 }
 

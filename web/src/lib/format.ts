@@ -4,13 +4,14 @@ export type Level = Database["public"]["Enums"]["level"];
 export type Division = Database["public"]["Enums"]["division"];
 export type TournamentStatus = Database["public"]["Enums"]["tournament_status"];
 
-export const LEVEL_LABEL: Record<Level, string> = { beginner: "Beginner", medium: "Medium", pro: "Pro" };
+export const LEVEL_LABEL: Record<Level, string> = { beginner: "Beginner", medium: "Intermediate", pro: "Advanced" };
 export const LEVEL_ORDER: Level[] = ["pro", "medium", "beginner"];
-export const DIVISION_LABEL: Record<Division, string> = { MD: "Men's", WD: "Women's", XD: "Mixed" };
-export const DIVISIONS: Division[] = ["MD", "WD", "XD"];
+export const DIVISION_LABEL: Record<Division, string> = { MD: "Men's", WD: "Women's", XD: "Mixed", OD: "Open" };
+export const DIVISIONS: Division[] = ["MD", "WD", "XD", "OD"];
 
 export const levelLabel = (l: Level | null | undefined) => (l ? LEVEL_LABEL[l] : "Unrated");
-export const categoryLabel = (d: Division, l: Level) => `${DIVISION_LABEL[d]} ${LEVEL_LABEL[l]}`;
+/** "Men's Advanced", "Mixed Intermediate"; Open categories (any gender) are just "Advanced". */
+export const categoryLabel = (d: Division, l: Level) => (d === "OD" ? LEVEL_LABEL[l] : `${DIVISION_LABEL[d]} ${LEVEL_LABEL[l]}`);
 
 export const STATUS_LABEL: Record<TournamentStatus, string> = {
   draft: "Draft",

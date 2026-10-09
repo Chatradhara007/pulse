@@ -20,7 +20,7 @@ export default async function AdminPlayer({ params }: PageProps<"/admin/players/
     supabase.from("current_ratings").select("rating, sd, n_matches, n_partners, entry_category, main_partner, partner_corr").eq("player_id", id).maybeSingle(),
     supabase.from("player_levels").select("division, level, rating_level, floor").eq("player_id", id),
   ]);
-  const divisions: Division[] = p.gender === "M" ? ["MD", "XD"] : ["WD", "XD"];
+  const divisions: Division[] = p.gender === "M" ? ["MD", "XD", "OD"] : ["WD", "XD", "OD"];
   const floors = Object.fromEntries((levels ?? []).filter((l) => l.floor).map((l) => [l.division, l.floor])) as Partial<Record<Division, Level>>;
 
   return (

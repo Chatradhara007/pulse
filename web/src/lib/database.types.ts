@@ -562,7 +562,7 @@ isOneToOne: false
                   ]
                 },"tournament_categories": {
                   Row: {
-                    "division": Database["public"]['Enums']["division"],"entry_fee": number,"format": string,"id": string,"level": Database["public"]['Enums']["level"],"max_teams": number,"scoring": string,"tournament_id": string
+                    "division": Database["public"]['Enums']["division"],"entry_fee": number,"final_scoring": string | null,"format": string,"id": string,"knockout_scoring": string | null,"level": Database["public"]['Enums']["level"],"max_teams": number,"scoring": string,"tournament_id": string
                   }
                   Insert: {
                     "division": Database["public"]['Enums']["division"],"entry_fee"?: number,"format"?: string,"id"?: string,"level": Database["public"]['Enums']["level"],"max_teams": number,"scoring"?: string,"tournament_id": string
@@ -1099,7 +1099,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "division": "MD"|"WD"|"XD","entry_status": "pending_partner"|"confirmed"|"solo_pool"|"withdrawn"|"cancelled"|"waitlisted","gender": "M"|"F","level": "beginner"|"medium"|"pro","match_stage": "group"|"knockout"|"plate"|"league"|"americano"|"supertiebreak","match_status": "scheduled"|"live"|"final"|"voided","request_status": "pending"|"accepted"|"declined"|"expired"|"cancelled","run_status": "queued"|"running"|"done"|"failed","tournament_status": "draft"|"open"|"closed"|"live"|"completed"|"submitted"|"cancelled"
+            "division": "MD"|"WD"|"XD"|"OD","entry_status": "pending_partner"|"confirmed"|"solo_pool"|"withdrawn"|"cancelled"|"waitlisted","gender": "M"|"F","level": "beginner"|"medium"|"pro","match_stage": "group"|"knockout"|"plate"|"league"|"americano"|"supertiebreak","match_status": "scheduled"|"live"|"final"|"voided","request_status": "pending"|"accepted"|"declined"|"expired"|"cancelled","run_status": "queued"|"running"|"done"|"failed","tournament_status": "draft"|"open"|"closed"|"live"|"completed"|"submitted"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never

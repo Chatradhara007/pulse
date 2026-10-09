@@ -90,8 +90,9 @@ export interface StandingRow {
   rank: number;
 }
 
-/** Group table: wins, then set difference, then game difference, then games
- *  won, then seed. A walkover counts as a straight-sets 6-0 win. */
+/** Group table: wins, then head-to-head among the teams level on wins, then
+ *  set difference, game difference, games won, seed (same as group_standings
+ *  in the database). A walkover counts as a straight-sets 6-0 win. */
 export function groupTable(entries: { entryId: string; seed: number }[], matches: MatchRow[], scoring: Scoring): StandingRow[] {
   const t = new Map<string, StandingRow>(entries.map((e) => [e.entryId, {
     entryId: e.entryId, seed: e.seed, played: 0, won: 0, lost: 0, setsFor: 0, setsAgainst: 0, gamesFor: 0, gamesAgainst: 0, rank: 0,
@@ -115,8 +116,19 @@ export function groupTable(entries: { entryId: string; seed: number }[], matches
     A.setsFor += sa; A.setsAgainst += sb; B.setsFor += sb; B.setsAgainst += sa;
     A.gamesFor += ga; A.gamesAgainst += gb; B.gamesFor += gb; B.gamesAgainst += ga;
   }
+  // head-to-head: wins against the teams this one is level with on wins
+  const h2h = new Map<string, number>();
+  for (const r of t.values()) h2h.set(r.entryId, 0);
+  for (const m of matches) {
+    if (m.status !== "final" || m.result === "cancelled" || !m.entry_a || !m.entry_b || !m.winner) continue;
+    const A = t.get(m.entry_a), B = t.get(m.entry_b);
+    if (!A || !B || A.won !== B.won) continue;
+    const w = m.winner === "a" ? A : B;
+    h2h.set(w.entryId, (h2h.get(w.entryId) ?? 0) + 1);
+  }
   const rows = [...t.values()].sort((x, y) =>
     y.won - x.won ||
+    (h2h.get(y.entryId) ?? 0) - (h2h.get(x.entryId) ?? 0) ||
     (y.setsFor - y.setsAgainst) - (x.setsFor - x.setsAgainst) ||
     (y.gamesFor - y.gamesAgainst) - (x.gamesFor - x.gamesAgainst) ||
     y.gamesFor - x.gamesFor ||

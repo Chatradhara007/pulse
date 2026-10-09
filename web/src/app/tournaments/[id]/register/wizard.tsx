@@ -60,7 +60,7 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
   }, [query, cat, mode, supabase]);
 
   // a man never needs to see Women's categories (and vice versa) — Mixed is for both
-  const mine = DIVISIONS.filter((d) => d === "XD" || d === (myGender === "M" ? "MD" : "WD"));
+  const mine = DIVISIONS.filter((d) => d === "XD" || d === "OD" || d === (myGender === "M" ? "MD" : "WD"));
   const byDivision = mine
     .map((d) => [d, categories.filter((c) => c.division === d)] as const)
     .filter(([, cs]) => cs.length > 0);
@@ -157,7 +157,7 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
 
           {mode === "choose" && (
             <div className="space-y-3">
-              {!partner && <input className={inputCls} autoFocus placeholder={`Search ${cat.division === "XD" ? (myGender === "M" ? "women" : "men") : cat.division === "WD" ? "women" : "men"} by name`}
+              {!partner && <input className={inputCls} autoFocus placeholder={`Search ${cat.division === "XD" ? (myGender === "M" ? "women" : "men") : cat.division === "WD" ? "women" : cat.division === "OD" ? "players" : "men"} by name`}
                 value={query} aria-label="Search players"
                 onChange={(e) => { setQuery(e.target.value); setPartner(null); setSearching(e.target.value.trim().length > 0); if (!e.target.value.trim()) setResults([]); }} />}
               {searching && !partner && <p className="text-sm text-ink-3">Searching…</p>}

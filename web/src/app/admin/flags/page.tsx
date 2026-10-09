@@ -7,7 +7,7 @@ import { ReasonButton } from "../widgets";
 
 export const metadata = { title: "Flags · Admin" };
 
-const LABEL: Record<string, string> = { Beginner: "Beginner", Intermediate: "Medium", Advanced: "Pro" };
+const LABEL: Record<string, string> = { Beginner: "Beginner", Intermediate: "Intermediate", Advanced: "Advanced" };
 
 export default async function FlagsPage() {
   if (!(await isAdmin())) return null;

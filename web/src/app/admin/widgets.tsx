@@ -62,8 +62,8 @@ export function ThresholdForm({ division, pro, medium, hysteresis }: { division:
       }
     }}>
       <div className="grid grid-cols-3 gap-2">
-        <Field label="Pro from"><input type="number" step="0.05" min={1} max={10} className={inputCls} value={f.pro} onChange={(e) => setF({ ...f, pro: e.target.value })} /></Field>
-        <Field label="Medium from"><input type="number" step="0.05" min={1} max={10} className={inputCls} value={f.medium} onChange={(e) => setF({ ...f, medium: e.target.value })} /></Field>
+        <Field label="Advanced from"><input type="number" step="0.05" min={1} max={10} className={inputCls} value={f.pro} onChange={(e) => setF({ ...f, pro: e.target.value })} /></Field>
+        <Field label="Intermediate from"><input type="number" step="0.05" min={1} max={10} className={inputCls} value={f.medium} onChange={(e) => setF({ ...f, medium: e.target.value })} /></Field>
         <Field label="Drop buffer"><input type="number" step="0.05" min={0} max={1} className={inputCls} value={f.hysteresis} onChange={(e) => setF({ ...f, hysteresis: e.target.value })} /></Field>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}

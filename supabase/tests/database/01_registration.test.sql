@@ -2,7 +2,7 @@
 -- Run: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(40);
 
 -- ── fixtures (as postgres) ─────────────────────────────────────────────
 -- auth users: admin, host, an outsider, 5 men, 2 women
@@ -63,7 +63,7 @@ select is((select allowed from public.eligible_categories('10000000-0000-0000-00
            where division = 'MD' and level = 'medium'), false, 'Pro cannot pick Medium');
 select is((select reason from public.eligible_categories('10000000-0000-0000-0000-000000000001')
            where division = 'MD' and level = 'medium'),
-          'You''re rated Pro, so Medium isn''t available.', 'and is told why');
+          'You''re rated Advanced, so Intermediate isn''t available.', 'and is told why');
 select is((select allowed from public.eligible_categories('10000000-0000-0000-0000-000000000001')
            where division = 'MD' and level = 'pro'), true, 'Pro can pick Pro');
 select throws_ok($$ select public.grant_host('x@gmail.com', 'because') $$, '42501', null,
@@ -80,7 +80,7 @@ select is((select array_agg(level order by level) from public.eligible_categorie
            where division = 'MD' and allowed), array['medium', 'pro']::public.level[],
           'Medium player may enter Medium or Pro');
 select throws_ok($$ select public.register_team('20000000-0000-0000-0000-000000000002', 'T_M1') $$,
-                 'P0001', 'You can''t play Medium with a Pro partner. Change category or partner.',
+                 'P0001', 'You can''t play Intermediate with an Advanced partner. Change category or partner.',
                  'Medium + Pro partner in Medium is refused');
 select is((select status from public.search_partners('20000000-0000-0000-0000-000000000002', 'Pro')
            where player_id = 'T_M1'), 'ineligible', 'search marks the Pro partner ineligible for Medium');
@@ -96,14 +96,15 @@ select is((select array_agg(level order by level) from public.eligible_categorie
            where division = 'MD' and allowed), array['beginner', 'medium', 'pro']::public.level[],
           'Beginner may enter every Men''s category');
 select is((select status from public.search_partners('20000000-0000-0000-0000-000000000001', 'Mid Man')
-           where player_id = 'T_M2'), 'registered', 'a player with a pending request shows as Registered');
+           where player_id = 'T_M2'), 'ineligible', 'a Medium player entered elsewhere is ineligible for Beginner (by level, not because of the other entry)');
 select throws_ok($$ select public.register_team('20000000-0000-0000-0000-000000000001', 'T_M2') $$,
-                 'P0001', 'Mid Man is already registered in Men''s.', 'cannot pick a registered player');
-select throws_ok($$ select public.register_team('20000000-0000-0000-0000-000000000001', 'T_M4') $$,
-                 'P0001', 'Unrated Man is unrated, so Beginner isn''t available — unrated players start in Medium or Pro.',
-                 'an unrated partner blocks Beginner');
+                 'P0001', 'You can''t play Beginner with an Intermediate partner. Change category or partner.', 'cannot pick a partner rated above the category');
+select is(public.team_block_reason('20000000-0000-0000-0000-000000000001', 'T_M3', 'T_M4'), null,
+          'an unrated partner may enter Beginner (a first event has nobody rated yet)');
 select lives_ok($$ select public.register_team('20000000-0000-0000-0000-000000000001', 'T_M5') $$,
                 'Beginner + Beginner may enter Beginner');
+select throws_ok($$ select public.register_team('20000000-0000-0000-0000-000000000001', 'T_M4') $$,
+                 'P0001', 'You''re already registered in this category.', 'but nobody enters the same category twice');
 select throws_ok($$ select public.register_team('20000000-0000-0000-0000-000000000004', 'T_M5') $$,
                  'P0001', 'Mixed needs one man and one woman.', 'Mixed needs one man and one woman');
 select lives_ok($$ select public.register_team('20000000-0000-0000-0000-000000000004', 'T_W1') $$,
@@ -126,9 +127,8 @@ select is((select count(*)::int from public.email_outbox where template = 'partn
 -- ── as Unrated Man ─────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}', true);
 set local role authenticated;
-select throws_ok($$ select public.register_solo('20000000-0000-0000-0000-000000000001') $$,
-                 'P0001', 'You''re unrated, so Beginner isn''t available — unrated players start in Medium or Pro.',
-                 'unrated cannot enter Beginner, even solo');
+select lives_ok($$ select public.register_solo('20000000-0000-0000-0000-000000000001') $$,
+                'unrated may enter Beginner solo');
 select lives_ok($$ select public.register_solo('20000000-0000-0000-0000-000000000002') $$,
                 'unrated may join the Medium random-teammate pool');
 

@@ -36,7 +36,7 @@ export default async function Home() {
           One fair rating. The right category, every time.
         </h1>
         <p className="mt-3 max-w-xl text-[15px] opacity-90">
-          Your PULSE rating comes only from real match results, so pros play Pro and beginners get fair draws.
+          Your PULSE rating comes only from real match results, so strong players play Advanced and beginners get fair draws.
           Follow live scores and every player&apos;s history.
         </p>
         <div className="mt-5 flex flex-wrap gap-2">

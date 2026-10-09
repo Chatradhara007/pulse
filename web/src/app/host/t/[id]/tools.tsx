@@ -202,7 +202,7 @@ type Found = { player_id: string; full_name: string; gender: "M" | "F"; city: st
 /** Search every PULSE player (this event's entrants first). Anyone new is typed in
  *  by name and created on the spot: no account or sign-in needed. */
 function PlayerPicker({ tournamentId, division, onPick, placeholder }: {
-  tournamentId: string; division: "MD" | "WD" | "XD"; onPick: (p: Found) => void; placeholder: string;
+  tournamentId: string; division: "MD" | "WD" | "XD" | "OD"; onPick: (p: Found) => void; placeholder: string;
 }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Found[]>([]);
@@ -253,7 +253,7 @@ function PlayerPicker({ tournamentId, division, onPick, placeholder }: {
   );
 }
 
-export function AddTeam({ tournamentId, categoryId, division }: { tournamentId: string; categoryId: string; division: "MD" | "WD" | "XD" }) {
+export function AddTeam({ tournamentId, categoryId, division }: { tournamentId: string; categoryId: string; division: "MD" | "WD" | "XD" | "OD" }) {
   const { run, busy, error, setError } = useRpc();
   const [open, setOpen] = useState(false);
   const [p1, setP1] = useState<Found | null>(null);
@@ -280,7 +280,7 @@ export function AddTeam({ tournamentId, categoryId, division }: { tournamentId: 
   );
 }
 
-export function ReplacePlayer({ tournamentId, entryId, division, players }: { tournamentId: string; entryId: string; division: "MD" | "WD" | "XD"; players: { id: string; name: string }[] }) {
+export function ReplacePlayer({ tournamentId, entryId, division, players }: { tournamentId: string; entryId: string; division: "MD" | "WD" | "XD" | "OD"; players: { id: string; name: string }[] }) {
   const { run, busy, error } = useRpc();
   const [open, setOpen] = useState(false);
   const [out, setOut] = useState(players[0]?.id ?? "");

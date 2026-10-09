@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { signInAs, signOut, sql, waitForEmail } from "./helpers";
 
-const DIV = { MD: "Men's", WD: "Women's", XD: "Mixed" } as const;
-const LVL = { beginner: "Beginner", medium: "Medium", pro: "Pro" } as const;
+const DIV = { MD: "Men's", WD: "Women's", XD: "Mixed", OD: "Open" } as const;
+const LVL = { beginner: "Beginner", medium: "Intermediate", pro: "Advanced" } as const;
 type Div = keyof typeof DIV;
 type Lvl = keyof typeof LVL;
 
@@ -13,7 +13,7 @@ const upcoming = `select id from public.tournaments where name = 'PULSE Monsoon 
 
 test.describe.configure({ mode: "serial" });
 
-test("the sandbagging rule: Medium + Pro partner is refused, with the reason", async ({ page }) => {
+test("the sandbagging rule: Intermediate + Advanced partner is refused, with the reason", async ({ page }) => {
   const [f] = sql<{ cat: string; division: Div; level: Lvl; t: string; login: string; partner: string }>(`
     with acc as (${accountPlayers})
     select c.id as cat, c.division, c.level, c.tournament_id as t, x.login, y.full_name as partner
@@ -21,7 +21,7 @@ test("the sandbagging rule: Medium + Pro partner is refused, with the reason", a
     where c.tournament_id = (${upcoming}) and c.level = 'medium' and c.division in ('MD', 'WD')
       and public.player_block_reason(c.id, x.id) is null
       and public.player_level(y.id, c.division) = 'pro' and y.gender = x.gender
-      and public.team_block_reason(c.id, x.id, y.id) like 'You can''t play Medium with a Pro partner%'
+      and public.team_block_reason(c.id, x.id, y.id) like 'You can''t play Intermediate with an Advanced partner%'
     limit 1`);
   expect(f, "fixture: a Medium player and a Pro partner").toBeTruthy();
 
@@ -30,7 +30,7 @@ test("the sandbagging rule: Medium + Pro partner is refused, with the reason", a
   await page.getByLabel("Search players").fill(f.partner);
   const row = page.getByRole("button", { name: new RegExp(f.partner) }).first();
   await expect(row).toBeDisabled();
-  await expect(row).toContainText("You can't play Medium with a Pro partner. Change category or partner.");
+  await expect(row).toContainText("You can't play Intermediate with an Advanced partner. Change category or partner.");
   await signOut(page);
 });
 

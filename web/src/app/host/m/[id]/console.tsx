@@ -40,7 +40,8 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
   const supabase = useMemo(() => createClient(), []);
   const { rows } = useLiveMatches([initial], { kind: "match", id: initial.id });
   const server = rows[0] ?? initial;
-  const scoring = (server.tournament_categories?.scoring ?? "bo3") as Scoring;
+  // knockout rounds / the final can have their own rules (e.g. set to 7, final to 8)
+  const scoring = (server.scoring ?? server.tournament_categories?.scoring ?? "bo3") as Scoring;
   const qKey = `pulse.queue.${initial.id}`;
 
   const [queue, setQueue] = useState<Queued[]>(() => {
