@@ -1,0 +1,209 @@
+import { scoringLabel } from "@/lib/scoring";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  type BracketNodeRow, type Court, type DrawData, type DrawEntryRow, type LiveCategory, type TeamNames, TournamentLive,
+} from "@/components/tournament-live";
+import { Avatar, ButtonLink, Card, LevelBadge, LiveBadge, Notice, PageHeader, Pill } from "@/components/ui";
+import { getWhoami } from "@/lib/auth";
+import {
+  categoryLabel, DIVISION_LABEL, type Division, fmtDate, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
+} from "@/lib/format";
+import { MATCH_SELECT, type MatchRow, type Scoring } from "@/lib/queries";
+import { createClient } from "@/lib/supabase/server";
+
+type Cat = { id: string; division: Division; level: Level; max_teams: number; entry_fee: number; format: string; scoring: Scoring };
+export type EntryRow = {
+  id: string;
+  category_id: string;
+  status: string;
+  created_at: string;
+  entry_players: { player_id: string; active: boolean; players: { id: string; full_name: string } }[];
+};
+
+const TABS = ["overview", "draw", "courts", "scorecard", "teams"] as const;
+
+export async function generateMetadata({ params }: PageProps<"/tournaments/[id]">) {
+  const { id } = await params;
+  const supabase = await createClient();
+  const { data } = await supabase.from("tournaments").select("name").eq("id", id).maybeSingle();
+  return { title: data?.name ?? "Tournament" };
+}
+
+export default async function TournamentPage({ params, searchParams }: PageProps<"/tournaments/[id]">) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const me = await getWhoami();
+
+  const { data: t } = await supabase.from("tournaments")
+    .select("id, name, venue, description, starts_on, ends_on, status, recognised, registration_closes_at, host_user, stream_url, cancel_reason")
+    .eq("id", id).maybeSingle();
+  if (!t) notFound();
+
+  const [cats, entries, matches, draws, courts] = await Promise.all([
+    supabase.from("tournament_categories").select("id, division, level, max_teams, entry_fee, format, scoring").eq("tournament_id", id),
+    supabase.from("entries")
+      .select("id, category_id, status, created_at, entry_players(player_id, active, players(id, full_name))")
+      .eq("tournament_id", id).in("status", ["confirmed", "waitlisted", "solo_pool", "pending_partner"]).order("created_at"),
+    supabase.from("matches").select(MATCH_SELECT).eq("tournament_id", id).limit(1000),
+    supabase.from("draws")
+      .select("id, category_id, format, qualifiers, seeding, status, draw_entries(entry_id, seed, pair_rating, provisional, group_label), bracket_nodes(id, round, idx, label, source_a, source_b, entry_a, entry_b, match_id, winner_entry)")
+      .eq("tournament_id", id).eq("status", "published"),
+    supabase.from("tournament_courts").select("name, stream_url, sort").eq("tournament_id", id).order("sort"),
+  ]);
+
+  const categories = ((cats.data ?? []) as Cat[]).sort((a, b) =>
+    a.division.localeCompare(b.division) || LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level));
+  const allEntries = (entries.data ?? []) as unknown as EntryRow[];
+  const ids = [...new Set(allEntries.flatMap((e) => e.entry_players.map((p) => p.player_id)))];
+  const { data: ratings } = ids.length
+    ? await supabase.from("current_ratings").select("player_id, rating").in("player_id", ids)
+    : { data: [] as { player_id: string; rating: number }[] };
+  const rating = new Map((ratings ?? []).map((r) => [r.player_id, r.rating]));
+
+  // entry id → names (active players), for draw sheets and court tiles
+  const teamNames: TeamNames = {};
+  for (const e of allEntries) teamNames[e.id] = e.entry_players.filter((p) => p.active).map((p) => p.players.full_name);
+  const ms = (matches.data ?? []) as unknown as MatchRow[];
+  for (const m of ms) {
+    if (m.entry_a && !teamNames[m.entry_a]) teamNames[m.entry_a] = [m.a1p.full_name, m.a2p.full_name];
+    if (m.entry_b && !teamNames[m.entry_b]) teamNames[m.entry_b] = [m.b1p.full_name, m.b2p.full_name];
+  }
+  const drawData: DrawData[] = (draws.data ?? []).map((d) => ({
+    id: d.id, category_id: d.category_id, format: d.format as DrawData["format"], qualifiers: d.qualifiers,
+    seeding: d.seeding as DrawData["seeding"], entries: (d.draw_entries ?? []) as DrawEntryRow[], nodes: (d.bracket_nodes ?? []) as BracketNodeRow[],
+  }));
+
+  const mine = me.player_id
+    ? allEntries.filter((e) => e.entry_players.some((p) => p.player_id === me.player_id && p.active))
+    : [];
+  const open = t.status === "open" && (!t.registration_closes_at || new Date(t.registration_closes_at) > new Date());
+  const requested = typeof sp.tab === "string" && (TABS as readonly string[]).includes(sp.tab) ? sp.tab : null;
+  const initialTab = (requested ?? (t.status === "live" ? "courts" : drawData.length ? "draw" : "overview")) as (typeof TABS)[number];
+
+  const overview = (
+    <div className="space-y-6">
+      {t.description && <p className="max-w-2xl whitespace-pre-line text-[15px] text-ink-2">{t.description}</p>}
+      {mine.length > 0 && (
+        <Notice tone="brand" title="You're entered">
+          {mine.map((e) => {
+            const c = categories.find((x) => x.id === e.category_id);
+            const mate = e.entry_players.find((p) => p.player_id !== me.player_id && p.active);
+            return (
+              <p key={e.id}>
+                {c && categoryLabel(c.division, c.level)}:{" "}
+                {e.status === "confirmed" ? `with ${mate?.players.full_name}` :
+                  e.status === "waitlisted" ? `on the waiting list with ${mate?.players.full_name}` :
+                  e.status === "solo_pool" ? "in the random-teammate pool" : "waiting for your partner to accept"}
+              </p>
+            );
+          })}
+          <Link href="/me" className="mt-1 inline-block font-semibold underline">Manage my registrations</Link>
+        </Notice>
+      )}
+      {open && (
+        <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="font-bold">Registration is open</p>
+            <p className="text-sm text-ink-2">Pick a category that fits your rating, then choose a partner or get a random teammate.</p>
+          </div>
+          <ButtonLink href={me.signed_in ? `/tournaments/${t.id}/register` : `/login?next=/tournaments/${t.id}/register`}>
+            {me.signed_in ? "Register" : "Sign in to register"}
+          </ButtonLink>
+        </Card>
+      )}
+      <Card className="divide-y divide-line">
+        {categories.map((c) => {
+          const n = allEntries.filter((e) => e.category_id === c.id && e.status === "confirmed").length;
+          const wl = allEntries.filter((e) => e.category_id === c.id && e.status === "waitlisted").length;
+          return (
+            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+              <span className="font-semibold">{DIVISION_LABEL[c.division]} <LevelBadge level={c.level} className="ml-1" /></span>
+              <span className="text-ink-2 tabular">
+                {n}/{c.max_teams} teams{wl ? ` · ${wl} waiting` : ""} · {scoringLabel(c.scoring)}{c.entry_fee ? ` · ₹${c.entry_fee}` : ""}
+              </span>
+            </div>
+          );
+        })}
+      </Card>
+    </div>
+  );
+
+  const teamsPanel = (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {categories.map((c) => {
+        const teams = allEntries.filter((e) => e.category_id === c.id && e.status === "confirmed");
+        const waiting = allEntries.filter((e) => e.category_id === c.id && e.status === "waitlisted");
+        const solo = allEntries.filter((e) => e.category_id === c.id && e.status === "solo_pool");
+        const line = (e: EntryRow) => {
+          const ps = e.entry_players.filter((p) => p.active);
+          return (
+            <li key={e.id} className="flex items-center gap-2 text-sm">
+              <div className="flex -space-x-2">{ps.map((p) => <Avatar key={p.player_id} name={p.players.full_name} size={26} />)}</div>
+              <span className="min-w-0 truncate">
+                {ps.map((p, i) => (
+                  <span key={p.player_id}>
+                    {i > 0 && <span className="text-ink-3"> & </span>}
+                    <Link href={`/players/${p.player_id}`} className="font-medium hover:underline">{p.players.full_name}</Link>
+                    <span className="text-ink-3 tabular"> {fmtRating(rating.get(p.player_id) ?? null)}</span>
+                  </span>
+                ))}
+              </span>
+            </li>
+          );
+        };
+        return (
+          <Card key={c.id} className="space-y-3 p-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-bold">{DIVISION_LABEL[c.division]} <LevelBadge level={c.level} className="ml-1" /></p>
+              <span className="text-sm text-ink-2 tabular">{teams.length}/{c.max_teams} teams</span>
+            </div>
+            {teams.length > 0 ? <ul className="space-y-2">{teams.map(line)}</ul> : <p className="text-sm text-ink-3">No teams yet.</p>}
+            {waiting.length > 0 && (
+              <div className="space-y-2 border-t border-line pt-3">
+                <p className="text-xs font-bold uppercase tracking-wide text-ink-3">Waiting list</p>
+                <ol className="space-y-2">{waiting.map(line)}</ol>
+              </div>
+            )}
+            {solo.length > 0 && <p className="text-xs text-ink-3">{solo.length} waiting for a random teammate</p>}
+          </Card>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <PageHeader back={{ href: "/tournaments", label: "Tournaments" }} title={t.name}
+        sub={<span>{fmtDateRange(t.starts_on, t.ends_on)} · {t.venue || "Hyderabad"}</span>} />
+
+      <div className="flex flex-wrap gap-2">
+        {t.status === "live" ? <LiveBadge /> :
+          <Pill tone={t.status === "open" ? "brand" : t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
+        {t.recognised ? <Pill tone="brand">Counts toward ratings</Pill>
+          : t.status === "submitted" ? <Pill tone="warn">Awaiting rating review</Pill> : null}
+        {open && t.registration_closes_at && <Pill>Closes {fmtDate(t.registration_closes_at)}</Pill>}
+      </div>
+
+      {t.status === "cancelled" && (
+        <Notice tone="danger" title="This tournament was cancelled">{t.cancel_reason}</Notice>
+      )}
+
+      <TournamentLive
+        tournamentId={t.id}
+        status={t.status}
+        streamUrl={t.stream_url}
+        initialTab={initialTab}
+        initialMatches={ms}
+        categories={categories.map((c) => ({ id: c.id, division: c.division, level: c.level, scoring: c.scoring })) as LiveCategory[]}
+        draws={drawData}
+        teams={teamNames}
+        courts={((courts.data ?? []) as Court[]).map((c) => ({ name: c.name, stream_url: c.stream_url }))}
+        event={{ name: t.name, dates: fmtDateRange(t.starts_on, t.ends_on), venue: t.venue ?? "" }}
+        overview={overview}
+        teamsPanel={teamsPanel}
+      />
+    </div>
+  );
+}

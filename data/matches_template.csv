@@ -1,0 +1,4 @@
+tournament_id,date,category,stage,player_a1,player_a2,player_b1,player_b2,games_a,games_b
+HYD-OPEN-2026-03,2026-03-14,Intermediate,group,P1042,P1187,P0931,P1500,12,7
+HYD-OPEN-2026-03,2026-03-14,Intermediate,group,P0931,P1500,P1220,P1331,9,12
+HYD-OPEN-2026-03,2026-03-15,Intermediate,knockout,P1042,P1187,P1220,P1331,13,11

@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+/* PULSE design tokens. Light by default, dark follows the device. */
+:root {
+  --bg: #f4f6f5;
+  --surface: #ffffff;
+  --surface-2: #eef2f0;
+  --ink: #101816;
+  --ink-2: #4b5a55;
+  --ink-3: #7b8a85;
+  --line: #dde5e1;
+  --brand: #0d7a5f;        /* court green */
+  --brand-ink: #ffffff;
+  --brand-soft: #dff3ec;
+  --ball: #d7f23a;         /* padel-ball yellow */
+  --live: #e11d48;
+  --live-soft: #ffe4ea;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --lv-pro: #6d28d9;
+  --lv-pro-soft: #ede9fe;
+  --lv-med: #1d4ed8;
+  --lv-med-soft: #dbeafe;
+  --lv-beg: #047857;
+  --lv-beg-soft: #d1fae5;
+  --lv-none: #57534e;
+  --lv-none-soft: #f0eeec;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1110;
+    --surface: #131c1a;
+    --surface-2: #1b2623;
+    --ink: #e8efec;
+    --ink-2: #a7b5b0;
+    --ink-3: #75847f;
+    --line: #26332f;
+    --brand: #22b38a;
+    --brand-ink: #04130e;
+    --brand-soft: #123329;
+    --live: #fb7185;
+    --live-soft: #3a1520;
+    --warn: #fbbf24;
+    --warn-soft: #3a2a0c;
+    --danger: #f87171;
+    --danger-soft: #3b1414;
+    --lv-pro: #c4b5fd;
+    --lv-pro-soft: #2a2145;
+    --lv-med: #93c5fd;
+    --lv-med-soft: #172844;
+    --lv-beg: #6ee7b7;
+    --lv-beg-soft: #113227;
+    --lv-none: #d6d3d1;
+    --lv-none-soft: #2a2826;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-ball: var(--ball);
+  --color-live: var(--live);
+  --color-live-soft: var(--live-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-lv-pro: var(--lv-pro);
+  --color-lv-pro-soft: var(--lv-pro-soft);
+  --color-lv-med: var(--lv-med);
+  --color-lv-med-soft: var(--lv-med-soft);
+  --color-lv-beg: var(--lv-beg);
+  --color-lv-beg-soft: var(--lv-beg-soft);
+  --color-lv-none: var(--lv-none);
+  --color-lv-none-soft: var(--lv-none-soft);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* numbers line up in score tables */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.live-dot {
+  animation: pulse-dot 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-dot { animation: none; }
+}

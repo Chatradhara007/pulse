@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  engine:
+    name: Engine — Python reference + TypeScript parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -r requirements.txt
+      - name: Python engine validation
+        run: python demo.py
+      - name: Permission model
+        run: python test_permissions.py
+      - name: Build parity fixtures (Python is the reference)
+        run: python tools/parity/export_fixtures.py small medium large
+      - name: TS engine matches Python, in production-sized steps
+        run: node tools/parity/check.ts small medium large --chunked
+
+  backend:
+    name: Database tests + end-to-end
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: cp supabase/functions/.env.example supabase/functions/.env
+      - name: Start local Supabase (migrations + seed + Edge Functions)
+        run: npx supabase start -x studio,imgproxy,vector,logflare,supavisor
+      - name: Database tests (RLS, eligibility, host/admin rules)
+        run: npx supabase test db
+      - name: Wait for the seeded rating run to publish
+        run: |
+          for i in $(seq 1 60); do
+            s=$(docker exec supabase_db_pulse psql -U postgres -At -c "select status from public.rating_runs order by id desc limit 1")
+            echo "rating run: $s"; [ "$s" = "done" ] && exit 0; [ "$s" = "failed" ] && exit 1; sleep 5
+          done; exit 1
+      - name: Web dependencies
+        working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        working-directory: web
+        run: |
+          ANON=$(npx supabase status -o env --workdir .. | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')
+          printf 'NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\nNEXT_PUBLIC_DEV_LOGIN=true\n' "$ANON" > .env.local
+          npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-results, path: web/test-results }
+
+  web:
+    name: Website — lint, types, production build
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: web } }
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
