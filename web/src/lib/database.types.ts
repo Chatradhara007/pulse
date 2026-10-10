@@ -1040,6 +1040,15 @@ isOneToOne: false
 "set_match_details":
 { Args: { "p_court"?: string,"p_match": string,"p_scheduled_at"?: string,"p_sides"?: Json,"p_video_url": string }; Returns: undefined
                            },
+"host_edit_match":
+{ Args: { "p_court"?: string,"p_entry_a"?: string,"p_entry_b"?: string,"p_match": string,"p_round_label"?: string,"p_scheduled_at"?: string }; Returns: undefined
+                           },
+"host_edit_knockout":
+{ Args: { "p_label"?: string,"p_node": string,"p_source_a"?: string,"p_source_b"?: string }; Returns: undefined
+                           },
+"shift_schedule":
+{ Args: { "p_court"?: string,"p_from"?: string,"p_minutes": number,"p_tournament": string }; Returns: number
+                           },
 "set_match_result":
 { Args: { "p_match": string,"p_reason": string,"p_result": string,"p_winner": string }; Returns: Json
                            },

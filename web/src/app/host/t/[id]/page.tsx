@@ -12,7 +12,7 @@ import { AddCategory, CategoryControls, DeleteMatch, DetailsEditor, EntryWithdra
 import { type DrawData, DrawSheet, type TeamNames } from "@/components/tournament-live";
 import {
   AddTeam, ArrangeDraw, CourtsEditor, DiscardDraw, EventTools, GenerateDraw, MatchDay, MatchResultMenu, PublishDraw, ReplacePlayer,
-  CourtPicker, ScorersEditor, ScoringSelect, UnpublishDraw,
+  CourtPicker, KnockoutEditor, ScorersEditor, ScoringSelect, ShiftSchedule, TimePicker, UnpublishDraw,
 } from "./tools";
 
 export const metadata = { title: "Manage tournament" };
@@ -228,6 +228,9 @@ export default async function ManageTournament({ params, searchParams }: PagePro
                         <DiscardDraw drawId={d.id} />
                       </>
                     )}
+                    {d.status === "published" && !locked && (
+                      <KnockoutEditor format={d.format} nodes={d.bracket_nodes} names={Object.fromEntries(nameOf)} />
+                    )}
                     {d.status === "published" && !locked && <UnpublishDraw drawId={d.id} />}
                   </>
                 )}
@@ -238,7 +241,12 @@ export default async function ManageTournament({ params, searchParams }: PagePro
       )}
 
       {tab === "matchday" && (
-        locked ? <Notice>Results are locked.</Notice> : <MatchDay tournamentId={t.id} initial={ms} courts={courtNames} />
+        locked ? <Notice>Results are locked.</Notice> : (
+          <div className="space-y-4">
+            <MatchDay tournamentId={t.id} initial={ms} courts={courtNames} />
+            <ShiftSchedule tournamentId={t.id} courts={[...new Set([...courtNames, ...ms.map((x) => x.court).filter(Boolean)])]} />
+          </div>
+        )
       )}
 
       {tab === "matches" && (
@@ -252,6 +260,9 @@ export default async function ManageTournament({ params, searchParams }: PagePro
               </div>
             ) : null;
           })}
+          {!locked && ms.some((m) => m.status === "scheduled") && (
+            <ShiftSchedule tournamentId={t.id} courts={[...new Set([...courtNames, ...ms.map((x) => x.court).filter(Boolean)])]} />
+          )}
           <Section title={`Matches (${ms.length})`}>
             {ms.length ? (
               <Card className="divide-y divide-line">
@@ -274,6 +285,9 @@ export default async function ManageTournament({ params, searchParams }: PagePro
                             {m.status === "scheduled" ? "Start" : m.status === "live" ? "Score" : "Edit"}
                           </Link>
                           <MatchResultMenu m={{ id: m.id, status: m.status, result: m.result, teamA: A, teamB: B }} />
+                          {m.status === "scheduled" && (
+                            <TimePicker matchId={m.id} scheduledAt={m.scheduled_at} videoUrl={m.video_url} defaultDate={t.starts_on} />
+                          )}
                           {m.status !== "final" && (
                             <CourtPicker matchId={m.id} court={m.court} videoUrl={m.video_url}
                               courts={[...new Set([...courtNames, ...ms.map((x) => x.court).filter(Boolean)])]} />

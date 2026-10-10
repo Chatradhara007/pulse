@@ -530,6 +530,130 @@ export function CourtPicker({ matchId, court, videoUrl, courts }: { matchId: str
   );
 }
 
+/** Published draw: rename knockout rounds, and choose which group places meet
+ *  (A1, C2…) in first-round slots that don't have teams yet. */
+export function KnockoutEditor({ format, nodes, names }: {
+  format: string;
+  nodes: { id: string; round: number; idx: number; label: string; source_a: string | null; source_b: string | null; entry_a: string | null; entry_b: string | null; match_id: string | null }[];
+  names: Record<string, string>;
+}) {
+  const [open, setOpen] = useState(false);
+  const label = (id: string) => names[id] ?? "?";
+  if (!nodes.length) return null;
+  const sorted = [...nodes].sort((a, b) => a.round - b.round || a.idx - b.idx);
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3 text-sm">
+      <button type="button" className="font-semibold text-brand" onClick={() => setOpen(!open)}>
+        {open ? "▾" : "▸"} Edit knockout names and pairings
+      </button>
+      {open && (
+        <>
+          <p className="text-xs text-ink-2">Rename any round. For the first round you can also choose who meets whom (A1 = winner of group A, C2 = runner-up of C) until the teams are known. Using a place that&apos;s already in another slot swaps the two.</p>
+          <ul className="divide-y divide-line">
+            {sorted.map((n) => <KnockoutRow key={n.id} n={n} label={label} pairable={format === "groups_knockout" && n.round === 1 && !n.entry_a && !n.entry_b && !n.match_id} />)}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+function KnockoutRow({ n, label, pairable }: {
+  n: { id: string; label: string; source_a: string | null; source_b: string | null; entry_a: string | null; entry_b: string | null };
+  label: (entryId: string) => string; pairable: boolean;
+}) {
+  const { run, busy, error } = useRpc();
+  const [name, setName] = useState(n.label);
+  const [sa, setSa] = useState(n.source_a ?? "");
+  const [sb, setSb] = useState(n.source_b ?? "");
+  useEffect(() => { setName(n.label); setSa(n.source_a ?? ""); setSb(n.source_b ?? ""); }, [n.label, n.source_a, n.source_b]);
+  const dirty = name.trim() !== n.label || (pairable && (sa.toUpperCase() !== (n.source_a ?? "") || sb.toUpperCase() !== (n.source_b ?? "")));
+  const who = (e: string | null, src: string | null) => (e ? label(e) : src ?? "?");
+  return (
+    <li className="flex flex-wrap items-center gap-2 py-2">
+      <input aria-label="Round name" maxLength={40} className={cx(small, "w-44")} value={name} onChange={(e) => setName(e.target.value)} />
+      {pairable ? (
+        <span className="inline-flex items-center gap-1">
+          <input aria-label="Side A place" className={cx(small, "w-14 uppercase")} maxLength={3} value={sa} onChange={(e) => setSa(e.target.value)} />
+          <span className="text-ink-3">vs</span>
+          <input aria-label="Side B place" className={cx(small, "w-14 uppercase")} maxLength={3} value={sb} onChange={(e) => setSb(e.target.value)} />
+        </span>
+      ) : (
+        <span className="text-xs text-ink-2">{who(n.entry_a, n.source_a)} <span className="text-ink-3">vs</span> {who(n.entry_b, n.source_b)}</span>
+      )}
+      <Button variant="secondary" disabled={!!busy || !dirty} onClick={() => void run("host_edit_knockout", {
+        p_node: n.id,
+        p_label: name.trim() !== n.label ? name.trim() : null,
+        p_source_a: pairable && sa.toUpperCase() !== (n.source_a ?? "") ? sa.toUpperCase() : null,
+        p_source_b: pairable && sb.toUpperCase() !== (n.source_b ?? "") ? sb.toUpperCase() : null,
+      })}>{busy ? "Saving…" : "Save"}</Button>
+      {error && <span className="w-full text-xs text-danger">{error}</span>}
+    </li>
+  );
+}
+
+// India time parts of a timestamp: "2026-10-10" and "08:25"
+function istParts(iso: string) {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const time = d.toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hour12: false });
+  return { date, time };
+}
+
+/** Change one match's start time (India time; the date stays the same). */
+export function TimePicker({ matchId, scheduledAt, videoUrl, defaultDate }: { matchId: string; scheduledAt: string | null; videoUrl: string | null; defaultDate: string }) {
+  const { run, busy, error } = useRpc();
+  const cur = scheduledAt ? istParts(scheduledAt) : { date: defaultDate, time: "" };
+  const [val, setVal] = useState(cur.time);
+  useEffect(() => setVal(cur.time), [cur.time]);
+  const save = () => {
+    if (!val || val === cur.time) return;
+    void run("set_match_details", {
+      p_match: matchId, p_video_url: videoUrl ?? "",
+      p_scheduled_at: new Date(`${cur.date}T${val}:00+05:30`).toISOString(),
+    });
+  };
+  return (
+    <span className="inline-flex items-center gap-1">
+      <input type="time" aria-label="Start time" className={cx(small, "py-1 text-xs")} value={val} disabled={!!busy}
+        onChange={(e) => setVal(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === "Enter" && save()} />
+      {error && <span className="text-xs text-danger">{error}</span>}
+    </span>
+  );
+}
+
+/** Running late: move every match that hasn't started (on one court or all) by N minutes. */
+export function ShiftSchedule({ tournamentId, courts }: { tournamentId: string; courts: string[] }) {
+  const { run, busy, error } = useRpc();
+  const [mins, setMins] = useState(15);
+  const [court, setCourt] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3 text-sm">
+      <p className="font-semibold">Running late or early?</p>
+      <p className="text-xs text-ink-2">Moves every match that hasn&apos;t started yet. Live and finished matches stay as they are. Use a minus number to bring matches earlier.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Minutes"><input type="number" min={-240} max={480} step={5} className={cx(small, "w-24")} value={mins} onChange={(e) => setMins(Number(e.target.value))} /></Field>
+        <Field label="Which court">
+          <select className={small} value={court} onChange={(e) => setCourt(e.target.value)}>
+            <option value="">All courts</option>
+            {courts.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Button disabled={!!busy || !mins} onClick={async () => {
+          const where = court || "all courts";
+          if (!window.confirm(`Move every match not yet started on ${where} ${mins > 0 ? "later" : "earlier"} by ${Math.abs(mins)} minutes?`)) return;
+          setDone(null);
+          const r = await run("shift_schedule", { p_tournament: tournamentId, p_minutes: mins, p_court: court || null });
+          if (r.ok) setDone(`${r.data ?? 0} matches moved.`);
+        }}>{busy ? "Moving…" : "Move matches"}</Button>
+      </div>
+      {done && <p className="text-xs text-brand">{done}</p>}
+      {error && <Notice tone="danger">{error}</Notice>}
+    </div>
+  );
+}
+
 // ── match day: every court on one screen ─────────────────────────────────
 export function MatchDay({ tournamentId, initial, courts }: { tournamentId: string; initial: MatchRow[]; courts: string[] }) {
   const { rows } = useLiveMatches(initial, { kind: "tournament", id: tournamentId });
