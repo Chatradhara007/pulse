@@ -346,8 +346,8 @@ export function ScoringSelect({ categoryId, scoring, locked, isAdmin }: { catego
 // ── draw ─────────────────────────────────────────────────────────────────
 export function GenerateDraw({ categoryId, teams, hasDraft }: { categoryId: string; teams: number; hasDraft: boolean }) {
   const { run, busy, error } = useRpc();
-  const [f, setF] = useState({ format: teams >= 6 ? "groups_knockout" : teams >= 4 ? "round_robin" : "knockout", group: 4, q: 2, seeding: "snake" });
-  const make = (seeding: string) => {
+  const [f, setF] = useState({ format: teams >= 6 ? "groups_knockout" : teams >= 4 ? "round_robin" : "knockout", group: 4, q: 2 });
+  const make = (seeding: "random" | "custom") => {
     if (hasDraft && !window.confirm("Replace the current draft? Your changes to it are lost.")) return;
     void run("generate_draw", { p_category: categoryId, p_format: f.format, p_group_size: f.group, p_qualifiers: f.q, p_seeding: seeding }, { tag: seeding });
   };
@@ -365,24 +365,57 @@ export function GenerateDraw({ categoryId, teams, hasDraft }: { categoryId: stri
           <>
             <Field label="Teams per group"><input type="number" min={3} max={8} className={cx(small, "w-20")} value={f.group} onChange={(e) => setF({ ...f, group: Number(e.target.value) })} /></Field>
             <Field label="Qualify per group"><input type="number" min={1} max={4} className={cx(small, "w-20")} value={f.q} onChange={(e) => setF({ ...f, q: Number(e.target.value) })} /></Field>
-            <Field label="Seeded groups">
-              <select className={small} value={f.seeding} onChange={(e) => setF({ ...f, seeding: e.target.value })}>
-                <option value="snake">Spread (one strong team per group)</option>
-                <option value="banded">Banded (similar strength together)</option>
-              </select>
-            </Field>
           </>
         )}
       </div>
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={!!busy || teams < 2} onClick={() => make("random")}>{busy === "random" ? "Drawing…" : "Random draw"}</Button>
-        <Button variant="secondary" disabled={!!busy || teams < 2} onClick={() => make(f.format === "groups_knockout" ? f.seeding : "snake")}>
-          {busy === "snake" || busy === "banded" ? "Seeding…" : "Seeded by rating"}
-        </Button>
-        <Button variant="secondary" disabled={!!busy || teams < 2} onClick={() => make("custom")}>{busy === "custom" ? "Building…" : "Custom draw"}</Button>
+      <p className="text-sm font-semibold">How should teams be grouped?</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" disabled={!!busy || teams < 2} onClick={() => make("random")}
+          className="rounded-xl border border-line p-3 text-left hover:border-brand disabled:opacity-50">
+          <span className="block font-semibold">{busy === "random" ? "Drawing…" : "🎲 Random grouping"}</span>
+          <span className="block text-xs text-ink-2">The site shuffles all {teams} teams into groups for you.</span>
+        </button>
+        <button type="button" disabled={!!busy || teams < 2} onClick={() => make("custom")}
+          className="rounded-xl border border-line p-3 text-left hover:border-brand disabled:opacity-50">
+          <span className="block font-semibold">{busy === "custom" ? "Building…" : "✋ Custom grouping"}</span>
+          <span className="block text-xs text-ink-2">You choose which teams go in which group.</span>
+        </button>
       </div>
-      <p className="text-xs text-ink-3">Every option makes a draft only you can see. You can move any team before you publish. Custom starts in registration order for you to arrange.</p>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <p className="text-xs text-ink-3">Both make a draft only you can see. You can still move any team before you publish, and swap teams between groups after publishing until they start playing.</p>
+    </div>
+  );
+}
+
+/** Published group draw: swap two teams (between groups or inside one). Fixtures, times and courts stay. */
+export function SwapPublishedTeams({ drawId, teams }: { drawId: string; teams: DrawTeam[] }) {
+  const { run, busy, error } = useRpc();
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const name = (id: string) => teams.find((t) => t.id === id);
+  return (
+    <div className="space-y-2 rounded-xl border border-line p-3 text-sm">
+      <p className="font-semibold">Change groups</p>
+      <p className="text-xs text-ink-2">Swap two teams. Each takes the other&apos;s place, so match times and courts stay the same. Works until either team starts a match.</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Team">
+          <select className={cx(small, "max-w-72")} value={a} onChange={(e) => setA(e.target.value)}>
+            <option value="">Choose…</option>
+            {teams.map((t) => <option key={t.id} value={t.id}>{t.group ? `${t.group}: ` : ""}{t.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Swap with">
+          <select className={cx(small, "max-w-72")} value={b} onChange={(e) => setB(e.target.value)}>
+            <option value="">Choose…</option>
+            {teams.filter((t) => t.id !== a).map((t) => <option key={t.id} value={t.id}>{t.group ? `${t.group}: ` : ""}{t.name}</option>)}
+          </select>
+        </Field>
+        <Button disabled={!!busy || !a || !b || a === b} onClick={async () => {
+          const r = await run("swap_published_teams", { p_draw: drawId, p_entry_1: a, p_entry_2: b });
+          if (r.ok) { setA(""); setB(""); }
+        }}>{busy ? "Swapping…" : `Swap${a && b ? ` ${name(a)?.group ?? ""}↔${name(b)?.group ?? ""}` : ""}`}</Button>
+      </div>
+      {error && <Notice tone="danger">{error}</Notice>}
     </div>
   );
 }

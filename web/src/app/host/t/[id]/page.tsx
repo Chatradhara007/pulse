@@ -12,7 +12,7 @@ import { AddCategory, CategoryControls, DeleteMatch, DetailsEditor, EntryWithdra
 import { type DrawData, DrawSheet, type TeamNames } from "@/components/tournament-live";
 import {
   AddTeam, ArrangeDraw, CourtsEditor, DiscardDraw, EventTools, GenerateDraw, MatchDay, MatchResultMenu, PublishDraw, ReplacePlayer,
-  CourtPicker, KnockoutEditor, ScorersEditor, ScoringSelect, ShiftSchedule, TimePicker, UnpublishDraw,
+  CourtPicker, KnockoutEditor, ScorersEditor, ScoringSelect, ShiftSchedule, SwapPublishedTeams, TimePicker, UnpublishDraw,
 } from "./tools";
 
 export const metadata = { title: "Manage tournament" };
@@ -227,6 +227,11 @@ export default async function ManageTournament({ params, searchParams }: PagePro
                         <PublishDraw drawId={d.id} startsOn={t.starts_on} courts={courtNames} />
                         <DiscardDraw drawId={d.id} />
                       </>
+                    )}
+                    {d.status === "published" && !locked && d.format !== "knockout" && (
+                      <SwapPublishedTeams drawId={d.id}
+                        teams={[...d.draw_entries].sort((a, b) => (a.group_label ?? "").localeCompare(b.group_label ?? "") || a.seed - b.seed)
+                          .map((e) => ({ id: e.entry_id, name: label(e.entry_id), group: e.group_label }))} />
                     )}
                     {d.status === "published" && !locked && (
                       <KnockoutEditor format={d.format} nodes={d.bracket_nodes} names={Object.fromEntries(nameOf)} />

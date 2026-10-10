@@ -1046,6 +1046,9 @@ isOneToOne: false
 "host_edit_knockout":
 { Args: { "p_label"?: string,"p_node": string,"p_source_a"?: string,"p_source_b"?: string }; Returns: undefined
                            },
+"swap_published_teams":
+{ Args: { "p_draw": string,"p_entry_1": string,"p_entry_2": string }; Returns: undefined
+                           },
 "shift_schedule":
 { Args: { "p_court"?: string,"p_from"?: string,"p_minutes": number,"p_tournament": string }; Returns: number
                            },

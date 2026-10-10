@@ -4,11 +4,33 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, cx, inputCls, LiveBadge, Notice, Pill } from "@/components/ui";
 import { type MatchRow, RESULT_LABEL, type Scoring } from "@/lib/queries";
-import { setComplete, scoringLabel } from "@/lib/scoring";
+import { rulesOf, setComplete, setsToWin, setsWon, scoringLabel } from "@/lib/scoring";
 import { createClient } from "@/lib/supabase/client";
 import { useLiveMatches } from "@/lib/use-live-matches";
 
-const POINTS = ["0", "15", "30", "40", "AD"];
+const LADDER = ["0", "15", "30", "40"];
+
+/** What one tap for `side` does, given the current game score.
+ *  Normal games: 0 → 15 → 30 → 40 → (deuce) AD → game. Tie-breaks and super
+ *  tie-breaks count 1, 2, 3… Returns the op to send (one tap = one undo step). */
+function pointOp(scoring: Scoring, sets: [number, number][], pts: string, side: "a" | "b"): Op {
+  const r = rulesOf(scoring);
+  let idx = Math.max(0, sets.length - 1);
+  let [ga, gb] = sets.length ? sets[idx]! : [0, 0];
+  if (sets.length && setComplete(scoring, idx, ga, gb)) { idx++; ga = 0; gb = 0; }  // the next game opens a new set
+  if (r.sets > 1 && idx === r.sets - 1 && r.decider === "super") return { type: "game", side };   // the set IS the tie-break
+  const [x0, y0] = pts.split("-");
+  const [mine, theirs] = side === "a" ? [x0 ?? "0", y0 ?? "0"] : [y0 ?? "0", x0 ?? "0"];
+  const pack = (m: string, t: string): Op => ({ type: "points", points: side === "a" ? `${m}-${t}` : `${t}-${m}` });
+  if (!r.timed && r.tiebreak && ga === r.tb_at && gb === r.tb_at) {               // tie-break: 1, 2, 3…
+    const m = (Number(mine) || 0) + 1, t = Number(theirs) || 0;
+    return m >= r.tb_points && m - t >= 2 ? { type: "game", side } : pack(String(m), String(t));
+  }
+  if (mine === "AD") return { type: "game", side };
+  if (theirs === "AD") return pack("40", "40");                                    // back to deuce
+  if (mine === "40") return theirs === "40" ? pack("AD", "40") : { type: "game", side };
+  return pack(LADDER[Math.min(3, LADDER.indexOf(mine) + 1)] ?? "15", theirs);
+}
 type Op = { type: string; side?: "a" | "b"; points?: string; sets?: [number, number][]; confirm_other?: boolean };
 type LastChange = { kind: string; by: string | null; device_id: string | null; at: string } | null;
 
@@ -164,79 +186,100 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
   }
 
   const teams: [string, string] = [`${server.a1p.full_name} & ${server.a2p.full_name}`, `${server.b1p.full_name} & ${server.b2p.full_name}`];
+  const short = (t: string) => t.split(" & ").map((n) => n.split(" ")[0]).join(" & ");
   const cur = view.sets.length ? view.sets[view.sets.length - 1]! : [0, 0];
   const [pa, pb] = view.pts.split("-");
   const done = view.status === "final";
   const disabled = locked || server.status === "voided";
-  const curDone = setComplete(scoring, view.sets.length - 1, cur[0]!, cur[1]!);
+  const live = view.status === "live";
+  const [wa, wb] = setsWon({ sets: view.sets }, scoring);
+  const decided = Math.max(wa, wb) >= setsToWin(scoring);
+  const [more, setMore] = useState(false);
 
   return (
     <div className="space-y-4">
       {err && <Notice tone="danger">{err}</Notice>}
       {locked && <Notice tone="warn">{canResult ? "Results are locked. You can still add a video link below." : "Scoring isn't open for this match."}</Notice>}
-      {queue.length > 0 && (
-        <Notice tone="warn">{online ? `Sending ${queue.length} tap(s)…` : `No signal: ${queue.length} tap(s) saved on this phone. They'll be sent automatically.`}</Notice>
+      {queue.length > 0 && !online && (
+        <Notice tone="warn">No signal: {queue.length} tap(s) saved on this phone. They&apos;ll be sent automatically.</Notice>
       )}
 
-      <Card className="p-4">
-        <div className="mb-3 flex items-center justify-between text-xs text-ink-3">
-          <span>Set {Math.max(1, view.sets.length)}{view.sets.length > 1 && ` · earlier: ${view.sets.slice(0, -1).map((s) => s.join("-")).join(", ")}`} · {scoringLabel(scoring)}</span>
-          {view.status === "live" ? <LiveBadge /> : <Pill tone={done ? "brand" : "neutral"}>{done ? (RESULT_LABEL[server.result] ?? "Final") : server.status === "voided" ? "Voided" : "Not started"}</Pill>}
+      {/* scoreboard */}
+      <Card className="p-4 text-center">
+        <div className="mb-2 flex items-center justify-between text-xs text-ink-3">
+          <span>Set {Math.max(1, view.sets.length)}{view.sets.length > 1 && ` · ${view.sets.slice(0, -1).map((x) => x.join("-")).join(", ")}`}</span>
+          {live ? <LiveBadge /> : <Pill tone={done ? "brand" : "neutral"}>{done ? (RESULT_LABEL[server.result] ?? "Final") : server.status === "voided" ? "Voided" : "Not started"}</Pill>}
         </div>
-        {([0, 1] as const).map((side) => (
-          <div key={side} className="flex items-center gap-3 py-2">
-            <button type="button" disabled={disabled || done} onClick={() => tap({ type: "serve", side: side ? "b" : "a" })}
-              aria-label={`${teams[side]} serving`} title="Tap to set server"
-              className={cx("h-4 w-4 shrink-0 rounded-full border-2", view.serving === (side ? "b" : "a") ? "border-brand bg-ball" : "border-line")} />
-            <span className="min-w-0 flex-1 truncate font-semibold">{teams[side]}</span>
-            <span className="w-10 text-right text-4xl font-black tabular">{cur[side]}</span>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+          {([0, 1] as const).map((side) => (
+            <div key={side} className={cx(side ? "order-3" : "order-1")}>
+              <p className="truncate text-xs font-semibold text-ink-2">{short(teams[side])}</p>
+              <p className="text-4xl font-black tabular">{cur[side]}</p>
+            </div>
+          ))}
+          <p className="order-2 pb-2 text-xs uppercase tracking-wide text-ink-3">Games</p>
+        </div>
+        {live && !decided && (
+          <div className="mt-3 rounded-xl bg-surface-2 py-3">
+            <p className="text-xs uppercase tracking-wide text-ink-3">Current game</p>
+            <p className="text-5xl font-black tabular">{pa} <span className="text-ink-3">–</span> {pb}</p>
           </div>
-        ))}
-        {view.status === "live" && <p className="mt-1 text-center text-sm text-ink-2 tabular">Current game {pa}–{pb}</p>}
+        )}
+        <p className="mt-2 text-xs text-ink-3">{scoringLabel(scoring)}</p>
       </Card>
 
       {!done && !disabled && (
         <>
-          {server.status === "scheduled" && view.status !== "live" && (
-            <Button className="w-full" onClick={() => tap({ type: "start" })}>Start match</Button>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            {([0, 1] as const).map((side) => (
-              <button key={side} type="button" onClick={() => tap({ type: "game", side: side ? "b" : "a" })}
-                className="min-h-28 rounded-2xl bg-brand px-3 text-brand-ink shadow-sm active:scale-[0.98]">
-                <span className="block text-3xl font-black">+1 game</span>
-                <span className="mt-1 block truncate text-xs font-semibold opacity-90">{teams[side].split(" & ").map((n) => n.split(" ")[0]).join(" & ")}</span>
-              </button>
-            ))}
-          </div>
-          <Card className="space-y-2 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">Points in this game (optional)</p>
-            {([0, 1] as const).map((side) => (
-              <div key={side} className="flex items-center gap-1.5">
-                <span className="w-16 truncate text-xs text-ink-2">{teams[side].split(" ")[0]}</span>
-                {POINTS.map((v) => (
-                  <button key={v} type="button"
-                    onClick={() => tap({ type: "points", points: side ? `${pa}-${v}` : `${v}-${pb}` })}
-                    className={cx("min-h-10 flex-1 rounded-lg text-sm font-bold", (side ? pb : pa) === v ? "bg-brand text-brand-ink" : "bg-surface-2")}>
-                    {v}
+          {!live ? (
+            <Button className="min-h-16 w-full text-lg" onClick={() => tap({ type: "start" })}>Start match</Button>
+          ) : decided ? (
+            <Button variant="danger" className="min-h-16 w-full text-lg"
+              onClick={() => void direct({ type: "finish" }, "Finish this match with the current score?")}>Match over · Finish</Button>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {([0, 1] as const).map((side) => {
+                const sd = side ? "b" : "a";
+                return (
+                  <button key={side} type="button" onClick={() => tap(pointOp(scoring, view.sets, view.pts, sd))}
+                    className={cx("relative min-h-44 rounded-3xl px-3 text-white shadow-sm active:scale-[0.97]", side ? "bg-red-600" : "bg-green-600")}>
+                    <span className="block text-6xl font-black tabular">{side ? pb : pa}</span>
+                    <span className="mt-2 block truncate text-sm font-semibold opacity-90">{short(teams[side])}</span>
+                    {view.serving === sd && <span aria-label="serving" className="absolute bottom-3 right-3 h-5 w-5 rounded-full bg-ball" />}
                   </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex justify-center">
+            <button type="button" disabled={!last} onClick={() => void direct({ type: "undo" })}
+              className="rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-semibold disabled:opacity-40">
+              ↶ {lastIsMine ? "Undo last point" : undoLabel}
+            </button>
+          </div>
+
+          <div className="text-center">
+            <button type="button" className="text-xs font-semibold text-ink-3" onClick={() => setMore(!more)}>{more ? "Hide options" : "More options"}</button>
+          </div>
+          {more && (
+            <Card className="space-y-3 p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-ink-3">Serving:</span>
+                {(["a", "b"] as const).map((sd, i) => (
+                  <button key={sd} type="button" onClick={() => tap({ type: "serve", side: sd })}
+                    className={cx("rounded-lg px-2.5 py-1.5 text-xs font-semibold", view.serving === sd ? "bg-brand text-brand-ink" : "bg-surface-2")}>{short(teams[i]!)}</button>
                 ))}
               </div>
-            ))}
-          </Card>
-          <div className="grid grid-cols-3 gap-2">
-            <Button variant="secondary" disabled={!last} title={last ? `Last change ${new Date(last.at).toLocaleTimeString()}` : "Nothing to undo"}
-              onClick={() => void direct({ type: "undo" })}>{undoLabel}</Button>
-            <Button variant="secondary" disabled={!curDone} onClick={() => tap({ type: "new_set" })}>Next set</Button>
-            <Button variant="danger" onClick={() => void direct({ type: "finish" }, "Finish this match with the current score? Ratings use it once the event is recognised.")}>Finish</Button>
-          </div>
-          <p className="text-center text-xs text-ink-3">Finished sets roll over automatically on the next game.</p>
-          {canResult && (
-            <div className="flex flex-wrap justify-center gap-3 text-xs">
-              <button type="button" className="font-semibold text-ink-2" onClick={() => void result("retired")}>Record retirement</button>
-              <button type="button" className="font-semibold text-ink-2" onClick={() => void result("walkover")}>Record walkover</button>
-              <button type="button" className="font-semibold text-ink-2" onClick={() => void result("cancelled")}>Not played</button>
-            </div>
+              <Button variant="danger" className="w-full"
+                onClick={() => void direct({ type: "finish" }, "Finish this match with the current score? Ratings use it once the event is recognised.")}>Finish match now</Button>
+              {canResult && (
+                <div className="flex flex-wrap justify-center gap-3 text-xs">
+                  <button type="button" className="font-semibold text-ink-2" onClick={() => void result("retired")}>Record retirement</button>
+                  <button type="button" className="font-semibold text-ink-2" onClick={() => void result("walkover")}>Record walkover</button>
+                  <button type="button" className="font-semibold text-ink-2" onClick={() => void result("cancelled")}>Not played</button>
+                </div>
+              )}
+            </Card>
           )}
         </>
       )}
@@ -247,7 +290,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
         </Button>
       )}
 
-      {canResult && <Extras matchId={initial.id} initialVideo={initial.video_url ?? ""} players={players} sides={sides} />}
+      {canResult && (done || more) && <Extras matchId={initial.id} initialVideo={initial.video_url ?? ""} players={players} sides={sides} />}
     </div>
   );
 }
