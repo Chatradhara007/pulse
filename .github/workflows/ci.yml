@@ -33,6 +33,8 @@ jobs:
         with: { node-version: "22" }
       - run: npm ci
       - run: cp supabase/functions/.env.example supabase/functions/.env
+      - name: Use the demo seed (200 players, past events) for the tests
+        run: sed -i 's#"./seed.sql"#"./seeds/demo.sql"#' supabase/config.toml
       - name: Start local Supabase (migrations + seed + Edge Functions)
         run: npx supabase start -x studio,imgproxy,vector,logflare,supavisor
       - name: Database tests (RLS, eligibility, host/admin rules)

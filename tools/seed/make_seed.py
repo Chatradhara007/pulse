@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 
 import pulse.simulate as sim  # noqa: E402
 
-OUT = ROOT / "supabase" / "seed.sql"
+OUT = ROOT / "supabase" / "seeds" / "demo.sql"
 PASSWORD = "pulse-dev-123"
 TODAY = date.today()
 
