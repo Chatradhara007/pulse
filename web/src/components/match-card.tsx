@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LiveScoreRows } from "@/components/live-score";
 import { cx, LiveBadge, Pill } from "@/components/ui";
 import { categoryLabel, fmtTime, youtubeId } from "@/lib/format";
 import { type MatchRow, RESULT_LABEL, sortSets, winner } from "@/lib/queries";
@@ -47,14 +48,13 @@ export function MatchCard({ m, showTournament = false, highlight }: { m: MatchRo
           {RESULT_LABEL[m.result] && <Pill tone="warn">{RESULT_LABEL[m.result]}</Pill>}
         </div>
       </div>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5">
-        <Team p1={m.a1p} p2={m.a2p} won={w === "a"} serving={live && m.live_state?.serving === "a"} />
-        <Scores sets={sets.map((s) => [s.games_a, s.games_b])} side={0} won={w === "a"} />
-        <Team p1={m.b1p} p2={m.b2p} won={w === "b"} serving={live && m.live_state?.serving === "b"} />
-        <Scores sets={sets.map((s) => [s.games_a, s.games_b])} side={1} won={w === "b"} />
-      </div>
-      {live && m.live_state?.points && (
-        <p className="mt-2 text-xs font-semibold text-live tabular">Current game {m.live_state.points}</p>
+      {live ? <LiveScoreRows m={m} /> : (
+        <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5">
+          <Team p1={m.a1p} p2={m.a2p} won={w === "a"} serving={false} />
+          <Scores sets={sets.map((s) => [s.games_a, s.games_b])} side={0} won={w === "a"} />
+          <Team p1={m.b1p} p2={m.b2p} won={w === "b"} serving={false} />
+          <Scores sets={sets.map((s) => [s.games_a, s.games_b])} side={1} won={w === "b"} />
+        </div>
       )}
       {m.result !== "played" && m.result_note && <p className="mt-2 text-xs text-ink-3">{m.result_note}</p>}
     </div>

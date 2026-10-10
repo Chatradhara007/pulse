@@ -14,6 +14,7 @@ export interface Rules {
   tiebreak: boolean;
   tb_at: number;           // games each that trigger the tie-break
   tb_points: number;
+  tb_golden?: boolean;     // tie-break level one point from the target (6-6 in a tie-break to 7): next point wins
   decider: "set" | "super";
   super_points: number;
   timed: boolean;
@@ -51,7 +52,7 @@ export function scoringLabel(s: Scoring): string {
   if (r.timed) return "Free scoring (timed)";
   const parts = [r.sets === 1 ? "One set" : `Best of ${r.sets}`, `sets to ${r.games}`];
   if (r.win_by === 1) parts.push("win by 1");
-  if (r.tiebreak) parts.push(`tie-break to ${r.tb_points} at ${r.tb_at}-${r.tb_at}`);
+  if (r.tiebreak) parts.push(`tie-break to ${r.tb_points} at ${r.tb_at}-${r.tb_at}${r.tb_golden ? ` (golden point at ${r.tb_points - 1}-${r.tb_points - 1})` : ""}`);
   if (r.sets > 1 && r.decider === "super") parts.push(`last set: super tie-break to ${r.super_points}`);
   return parts.join(" · ");
 }

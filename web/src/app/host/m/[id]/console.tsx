@@ -24,7 +24,9 @@ function pointOp(scoring: Scoring, sets: [number, number][], pts: string, side: 
   const pack = (m: string, t: string): Op => ({ type: "points", points: side === "a" ? `${m}-${t}` : `${t}-${m}` });
   if (!r.timed && r.tiebreak && ga === r.tb_at && gb === r.tb_at) {               // tie-break: 1, 2, 3…
     const m = (Number(mine) || 0) + 1, t = Number(theirs) || 0;
-    return m >= r.tb_points && m - t >= 2 ? { type: "game", side } : pack(String(m), String(t));
+    // win at the target by 2; with a golden point, level one short of the target (6-6) means next point wins
+    const won = m >= r.tb_points && (m - t >= 2 || (!!r.tb_golden && t >= r.tb_points - 1));
+    return won ? { type: "game", side } : pack(String(m), String(t));
   }
   if (mine === "AD") return { type: "game", side };
   if (theirs === "AD") return pack("40", "40");                                    // back to deuce
@@ -51,8 +53,9 @@ function deviceId() {
   } catch { return crypto.randomUUID(); }
 }
 
-export function ScoringConsole({ initial, locked, canResult, players, sides }: {
+export function ScoringConsole({ initial, locked, canResult, players, sides, courts = [] }: {
   initial: MatchRow;
+  courts?: string[];                     // the event's courts, for "which court is this on?"
   locked: boolean;
   canResult: boolean;                    // host/admin may record walkovers
   players: { id: string; name: string }[];
@@ -61,10 +64,43 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const { rows } = useLiveMatches([initial], { kind: "match", id: initial.id });
-  const server = rows[0] ?? initial;
+  // The database answers every tap with the match's new state. Use that answer
+  // straight away, so the screen never falls back to an older score while the
+  // live push is on its way (or if it never arrives).
+  type Confirmed = Pick<MatchRow, "status" | "sets" | "live_state" | "version" | "result" | "winner">;
+  const [confirmed, setConfirmed] = useState<Confirmed | null>(null);
+  const pushed = rows[0] ?? initial;
+  const server: MatchRow = confirmed && confirmed.version > pushed.version ? { ...pushed, ...confirmed } : pushed;
+  const keep = (data: unknown) => {
+    const d = data as Confirmed | null;
+    if (d && typeof d.version === "number") setConfirmed((c) => (!c || d.version >= c.version ? d : c));
+  };
   // knockout rounds / the final can have their own rules (e.g. set to 7, final to 8)
   const scoring = (server.scoring ?? server.tournament_categories?.scoring ?? "bo3") as Scoring;
   const qKey = `pulse.queue.${initial.id}`;
+
+  // ── one court, one live match ──────────────────────────────────────────
+  // Pairs don't always go to the court on the schedule. If another match is
+  // already live on this match's court, ask which court it's really on.
+  const [otherLive, setOtherLive] = useState<{ id: string; court: string; who: string }[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const loadOtherLive = useCallback(async () => {
+    const { data } = await supabase.from("matches")
+      .select("id, court, a1p:players!matches_a1_fkey(full_name), a2p:players!matches_a2_fkey(full_name), b1p:players!matches_b1_fkey(full_name), b2p:players!matches_b2_fkey(full_name)")
+      .eq("tournament_id", initial.tournament_id).eq("status", "live").neq("id", initial.id);
+    type R = { id: string; court: string; a1p: { full_name: string }; a2p: { full_name: string }; b1p: { full_name: string }; b2p: { full_name: string } };
+    const first = (n: string) => n.split(" ")[0];
+    setOtherLive(((data ?? []) as unknown as R[]).map((r) => ({
+      id: r.id, court: r.court,
+      who: `${first(r.a1p.full_name)} & ${first(r.a2p.full_name)} v ${first(r.b1p.full_name)} & ${first(r.b2p.full_name)}`,
+    })));
+  }, [supabase, initial.tournament_id, initial.id]);
+  useEffect(() => {
+    void loadOtherLive();
+    const iv = setInterval(() => void loadOtherLive(), 15000);
+    return () => clearInterval(iv);
+  }, [loadOtherLive]);
 
   const [queue, setQueue] = useState<Queued[]>(() => {
     try { return JSON.parse(localStorage.getItem(qKey) ?? "[]") as Queued[]; } catch { return []; }
@@ -106,13 +142,15 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
       // only ever remove the taps that were sent, never overwrite the queue.
       const q = [...queue];
       for (const item of q) {
-        const { error } = await supabase.rpc("apply_score", {
+        const { data, error } = await supabase.rpc("apply_score", {
           p_match: initial.id, p_client_id: item.clientId,
           p_op: { ...item.op, device_id: dev.current, expected_version: item.baseVersion },
         });
+        if (!error) keep(data);
         if (error) {
           if (/fetch|network|Failed/i.test(error.message)) { setOnline(false); break; }   // offline: keep queue
           // conflict or rule: drop everything queued (it was based on a stale score), show the latest
+          if (error.code === "PC409") { void loadOtherLive(); setPicking(true); }
           setErr(error.code === "PT409" ? "Another device updated this score. Showing the latest score; check it and tap again." : error.message);
           setQueue([]);
           break;
@@ -121,7 +159,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
         setQueue((cur) => cur.filter((x) => x.clientId !== item.clientId));
       }
     } finally { setSending(false); }
-  }, [queue, sending, supabase, initial.id]);
+  }, [queue, sending, supabase, initial.id, loadOtherLive]);
 
   useEffect(() => {
     if (!queue.length || sending) return;
@@ -159,10 +197,11 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
     if (confirm && !window.confirm(confirm)) return;
     if (queue.length) { setErr("Wait until all taps are sent."); return; }
     setErr(null);
-    const { error } = await supabase.rpc("apply_score", {
+    const { data, error } = await supabase.rpc("apply_score", {
       p_match: initial.id, p_client_id: crypto.randomUUID(),
       p_op: { ...op, device_id: dev.current, expected_version: server.version },
     });
+    if (!error) keep(data);
     if (error?.code === "PT412" && op.type === "undo" && !op.confirm_other) {
       // the last change came from another phone: say whose, and only undo it if confirmed
       if (window.confirm(error.message)) return direct({ ...op, confirm_other: true });
@@ -195,6 +234,19 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
   const [wa, wb] = setsWon({ sets: view.sets }, scoring);
   const decided = Math.max(wa, wb) >= setsToWin(scoring);
   const [more, setMore] = useState(false);
+  const clash = !done && server.status !== "voided" ? otherLive.find((x) => x.court && x.court === server.court) : undefined;
+  const courtList = [...new Set([...courts, ...(server.court ? [server.court] : []), ...otherLive.map((x) => x.court).filter(Boolean)])];
+
+  async function moveTo(c: string, thenStart: boolean) {
+    setErr(null); setMoving(true);
+    const { error } = await supabase.rpc("move_match_court", { p_match: initial.id, p_court: c });
+    setMoving(false);
+    if (error) { setErr(error.message); void loadOtherLive(); return; }
+    setPicking(false);
+    await loadOtherLive();
+    if (thenStart) tap({ type: "start" });
+    router.refresh();
+  }
 
   return (
     <div className="space-y-4">
@@ -202,6 +254,12 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
       {locked && <Notice tone="warn">{canResult ? "Results are locked. You can still add a video link below." : "Scoring isn't open for this match."}</Notice>}
       {queue.length > 0 && !online && (
         <Notice tone="warn">No signal: {queue.length} tap(s) saved on this phone. They&apos;ll be sent automatically.</Notice>
+      )}
+
+      {!disabled && (clash || picking) && (
+        <CourtPicker
+          current={server.court} courts={courtList} otherLive={otherLive} clash={clash} live={live} moving={moving}
+          onPick={(c) => void moveTo(c, !live)} onCancel={clash ? undefined : () => setPicking(false)} />
       )}
 
       {/* scoreboard */}
@@ -231,7 +289,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
       {!done && !disabled && (
         <>
           {!live ? (
-            <Button className="min-h-16 w-full text-lg" onClick={() => tap({ type: "start" })}>Start match</Button>
+            clash ? null : <Button className="min-h-16 w-full text-lg" onClick={() => tap({ type: "start" })}>Start match{server.court ? ` on ${server.court}` : ""}</Button>
           ) : decided ? (
             <Button variant="danger" className="min-h-16 w-full text-lg"
               onClick={() => void direct({ type: "finish" }, "Finish this match with the current score?")}>Match over · Finish</Button>
@@ -270,6 +328,9 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
                     className={cx("rounded-lg px-2.5 py-1.5 text-xs font-semibold", view.serving === sd ? "bg-brand text-brand-ink" : "bg-surface-2")}>{short(teams[i]!)}</button>
                 ))}
               </div>
+              <Button variant="secondary" className="w-full" onClick={() => { setMore(false); void loadOtherLive(); setPicking(true); }}>
+                Change court{server.court ? ` (now ${server.court})` : ""}
+              </Button>
               <Button variant="danger" className="w-full"
                 onClick={() => void direct({ type: "finish" }, "Finish this match with the current score? Ratings use it once the event is recognised.")}>Finish match now</Button>
               {canResult && (
@@ -292,6 +353,45 @@ export function ScoringConsole({ initial, locked, canResult, players, sides }: {
 
       {canResult && (done || more) && <Extras matchId={initial.id} initialVideo={initial.video_url ?? ""} players={players} sides={sides} />}
     </div>
+  );
+}
+
+/** "Which court is this match on?" Courts with another live match can't be picked. */
+function CourtPicker({ current, courts, otherLive, clash, live, moving, onPick, onCancel }: {
+  current: string; courts: string[]; otherLive: { id: string; court: string; who: string }[];
+  clash?: { court: string; who: string }; live: boolean; moving: boolean;
+  onPick: (court: string) => void; onCancel?: () => void;
+}) {
+  return (
+    <Card className="space-y-3 border-live/60 p-4">
+      {clash ? (
+        <div className="space-y-1">
+          <p className="font-semibold text-live">{clash.court} already has a live match</p>
+          <p className="text-sm text-ink-2">{clash.who} is being scored on {clash.court}. {live ? "If this match is on another court, move it so the live scores show correctly." : "Which court is this match really being played on?"}</p>
+        </div>
+      ) : (
+        <p className="font-semibold">Which court is this match on?</p>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        {courts.map((c) => {
+          const busy = otherLive.find((x) => x.court === c);
+          const here = c === current;
+          return (
+            <button key={c} type="button" disabled={moving || !!busy || here}
+              onClick={() => onPick(c)}
+              className={cx("rounded-xl border px-3 py-3 text-left text-sm font-semibold disabled:cursor-not-allowed",
+                busy || here ? "border-line bg-surface-2 text-ink-3" : "border-brand bg-surface text-ink hover:bg-surface-2")}>
+              {c}
+              <span className="block text-xs font-normal">
+                {busy ? `Live: ${busy.who}` : here ? "Current court" : live ? "Move here" : "Free · start here"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {clash && <p className="text-xs text-ink-3">If the match on {clash.court} has actually finished, its scorer needs to tap Finish first. Then you can start here.</p>}
+      {onCancel && <button type="button" className="text-xs font-semibold text-ink-3" onClick={onCancel}>Cancel</button>}
+    </Card>
   );
 }
 

@@ -19,10 +19,11 @@ export default async function ScorePage({ params }: PageProps<"/host/m/[id]">) {
     .select(`${MATCH_SELECT}, a1_side, a2_side, b1_side, b2_side`).eq("id", id).maybeSingle();
   if (!data) notFound();
   const m = data as unknown as MatchRow & { a1_side: string | null; a2_side: string | null; b1_side: string | null; b2_side: string | null };
-  const [{ data: t }, { data: allowed }, { data: { user } }] = await Promise.all([
+  const [{ data: t }, { data: allowed }, { data: { user } }, { data: courtRows }] = await Promise.all([
     supabase.from("tournaments").select("status, host_user").eq("id", m.tournament_id).single(),
     supabase.rpc("can_score", { p_match: id }),
     supabase.auth.getUser(),
+    supabase.from("tournament_courts").select("name, sort").eq("tournament_id", m.tournament_id).order("sort").order("name"),
   ]);
   const isHost = (t?.host_user === user?.id && me.is_host) || me.is_admin;
   if (!allowed && !isHost) {
@@ -50,6 +51,7 @@ export default async function ScorePage({ params }: PageProps<"/host/m/[id]">) {
         canResult={isHost}
         players={[m.a1p, m.a2p, m.b1p, m.b2p].map((p) => ({ id: p.id, name: p.full_name }))}
         sides={{ a1: m.a1_side, a2: m.a2_side, b1: m.b1_side, b2: m.b2_side }}
+        courts={(courtRows ?? []).map((c) => c.name as string)}
       />
     </div>
   );

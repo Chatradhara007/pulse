@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { MatchCard } from "@/components/match-card";
 import { Card, cx, Empty, LevelBadge, LiveBadge, Pill } from "@/components/ui";
+import { LiveScoreRows, shortName } from "@/components/live-score";
 import { categoryLabel, DIVISION_LABEL, type Division, fmtTime, type Level, youtubeId } from "@/lib/format";
 import { type MatchRow, RESULT_LABEL, type Scoring } from "@/lib/queries";
 import { groupTable, scoringLabel } from "@/lib/scoring";
@@ -95,10 +96,7 @@ export function TournamentLive(props: {
 }
 
 // ── courts: what's on every court right now ─────────────────────────────
-function short(name: string) {
-  const [first, ...rest] = name.split(" ");
-  return rest.length ? `${first} ${rest[rest.length - 1]![0]}.` : first!;
-}
+const short = shortName;
 
 function CourtsPanel({ rows, courts, streamUrl }: { rows: MatchRow[]; courts: Court[]; streamUrl: string | null }) {
   const names = useMemo(() => {
@@ -117,7 +115,8 @@ function CourtsPanel({ rows, courts, streamUrl }: { rows: MatchRow[]; courts: Co
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
         {names.map((n) => {
           const onCourt = rows.filter((m) => m.court === n);
-          const live = onCourt.find((m) => m.status === "live");
+          const lives = onCourt.filter((m) => m.status === "live");
+          const live = lives[0];
           const next = onCourt.filter((m) => m.status === "scheduled")
             .sort((a, b) => (a.scheduled_at ?? "~").localeCompare(b.scheduled_at ?? "~"))[0];
           const last = onCourt.filter((m) => m.status === "final")
@@ -131,7 +130,12 @@ function CourtsPanel({ rows, courts, streamUrl }: { rows: MatchRow[]; courts: Co
                   {stream(n) && <a href={stream(n)!} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-brand">▶ Watch</a>}
                 </div>
               </div>
-              {live ? <CourtScore m={live} /> : (
+              {lives.length > 1 && (
+                <p className="border-b border-line bg-live-soft px-4 py-2 text-xs font-semibold text-live">
+                  {lives.length} matches are marked live on {n}. The scorer of the one that isn&apos;t here should change its court.
+                </p>
+              )}
+              {live ? <div className="divide-y divide-line">{lives.map((x) => <CourtScore key={x.id} m={x} />)}</div> : (
                 <p className="px-4 py-5 text-sm text-ink-2">{next ? "Between matches" : "No more matches scheduled on this court"}</p>
               )}
               <div className="space-y-1 border-t border-line px-4 py-2.5 text-xs text-ink-2">
@@ -154,25 +158,11 @@ function CourtsPanel({ rows, courts, streamUrl }: { rows: MatchRow[]; courts: Co
 }
 
 function CourtScore({ m }: { m: MatchRow }) {
-  const sets = m.sets.length ? m.sets : [[0, 0] as [number, number]];
   const cat = m.tournament_categories;
-  const row = (side: 0 | 1, p1: string, p2: string) => (
-    <div className="flex items-center gap-3">
-      <span className={cx("h-2.5 w-2.5 shrink-0 rounded-full", m.live_state?.serving === (side ? "b" : "a") ? "bg-ball ring-1 ring-brand" : "bg-transparent")} />
-      <Link href={`/matches/${m.id}`} className="min-w-0 flex-1 truncate font-semibold hover:underline">{p1} & {p2}</Link>
-      <div className="flex gap-2 tabular">
-        {sets.map((s, i) => (
-          <span key={i} className={cx("w-6 text-center", i === sets.length - 1 ? "text-2xl font-black" : "text-base text-ink-2")}>{s[side]}</span>
-        ))}
-      </div>
-    </div>
-  );
   return (
     <div className="space-y-2 px-4 py-4">
       <p className="text-xs text-ink-3">{[cat && categoryLabel(cat.division, cat.level), m.round_label].filter(Boolean).join(" · ")}</p>
-      {row(0, short(m.a1p.full_name), short(m.a2p.full_name))}
-      {row(1, short(m.b1p.full_name), short(m.b2p.full_name))}
-      {m.live_state?.points && <p className="text-center text-sm font-bold text-live tabular">Game {m.live_state.points}</p>}
+      <LiveScoreRows m={m} />
     </div>
   );
 }
@@ -273,8 +263,11 @@ function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wide text-ink-3">
                   <th className="px-3 py-2 font-semibold">#</th><th className="py-2 font-semibold">Team</th>
-                  <th className="px-1.5 py-2 text-center font-semibold">P</th><th className="px-1.5 py-2 text-center font-semibold">W</th>
-                  <th className="px-1.5 py-2 text-center font-semibold">Sets</th><th className="px-3 py-2 text-center font-semibold">Games</th>
+                  <th className="px-1.5 py-2 text-center font-semibold" title="Played">P</th>
+                  <th className="px-1.5 py-2 text-center font-semibold" title="Won">W</th>
+                  <th className="px-1.5 py-2 text-center font-semibold" title="Lost">L</th>
+                  <th className="px-3 py-2 text-center font-semibold">Games</th>
+                  <th className="px-3 py-2 text-center font-semibold text-ink" title="2 points per win">Pts</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -285,14 +278,20 @@ function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring
                       <td className="px-3 py-2 font-bold text-ink-3">{r.rank}</td>
                       <td className="py-2 font-medium">{team(r.entryId)} {q && done && <Pill tone="brand" className="ml-1">Q</Pill>}</td>
                       <td className="px-1.5 py-2 text-center">{r.played}</td>
-                      <td className="px-1.5 py-2 text-center font-bold">{r.won}</td>
-                      <td className="px-1.5 py-2 text-center">{r.setsFor}-{r.setsAgainst}</td>
+                      <td className="px-1.5 py-2 text-center">{r.won}</td>
+                      <td className="px-1.5 py-2 text-center">{r.lost}</td>
                       <td className="px-3 py-2 text-center">{r.gamesFor}-{r.gamesAgainst}</td>
+                      <td className="px-3 py-2 text-center text-base font-black">{r.won * 2}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            {d.format === "groups_knockout" && (
+              <p className="border-t border-line px-3 py-1.5 text-[11px] text-ink-3">
+                Win = 2 pts, loss = 0. Top {d.qualifiers} (shaded) go through. Level on points: head-to-head, then game difference.
+              </p>
+            )}
             <ul className="divide-y divide-line border-t border-line text-xs">
               {gm.sort((a, b) => (a.scheduled_at ?? "~").localeCompare(b.scheduled_at ?? "~")).map((m) => (
                 <li key={m.id}>

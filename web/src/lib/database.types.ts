@@ -1049,6 +1049,9 @@ isOneToOne: false
 "swap_published_teams":
 { Args: { "p_draw": string,"p_entry_1": string,"p_entry_2": string }; Returns: undefined
                            },
+"move_match_court":
+{ Args: { "p_court": string,"p_match": string }; Returns: undefined
+                           },
 "shift_schedule":
 { Args: { "p_court"?: string,"p_from"?: string,"p_minutes": number,"p_tournament": string }; Returns: number
                            },

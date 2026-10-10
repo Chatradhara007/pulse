@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { NotAllowed } from "@/components/not-allowed";
-import { Card, Empty, LiveBadge, PageHeader, Pill, Section } from "@/components/ui";
+import { ScorerMatchList } from "@/components/scorer-match-list";
+import { Empty, PageHeader, Pill, Section } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
-import { fmtTime } from "@/lib/format";
+import { categoryLabel } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,7 +20,7 @@ export default async function ScorerHome() {
 
   const sections = await Promise.all(rows.map(async (g) => {
     const { data } = await supabase.from("matches").select(MATCH_SELECT).eq("tournament_id", g.tournament_id)
-      .in("status", ["scheduled", "live"]).order("scheduled_at", { nullsFirst: false }).limit(500);
+      .in("status", ["scheduled", "live", "final"]).order("scheduled_at", { nullsFirst: false }).limit(500);
     // same rule as the database (scorer_covers): listed matches + matches on listed courts; nothing listed = all
     const everything = !g.match_ids.length && !g.courts.length;
     const mine = ((data ?? []) as unknown as MatchRow[])
@@ -36,16 +36,12 @@ export default async function ScorerHome() {
         <Section key={g.tournament_id} title={g.tournaments.name}>
           {g.courts.length > 0 && <p className="text-sm text-ink-2">You&apos;re scoring {g.courts.join(" and ")}. The next match on your court appears here when the last one finishes.</p>}
           {g.tournaments.status !== "live" && <Pill>Not live yet: scoring opens when the host starts it</Pill>}
-          <Card className="divide-y divide-line">
-            {matches.map((m) => (
-              <Link key={m.id} href={`/host/m/${m.id}`} className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-surface-2">
-                <span className="w-20 shrink-0 text-ink-3">{m.court || "—"}{m.scheduled_at ? ` · ${fmtTime(m.scheduled_at)}` : ""}</span>
-                <span className="min-w-0 flex-1 truncate font-semibold">{m.a1p.full_name} & {m.a2p.full_name} v {m.b1p.full_name} & {m.b2p.full_name}</span>
-                {m.status === "live" ? <LiveBadge /> : <span className="text-brand">Score →</span>}
-              </Link>
-            ))}
-            {!matches.length && <p className="px-4 py-4 text-sm text-ink-2">No matches left to score.</p>}
-          </Card>
+          <ScorerMatchList matches={matches.map((m) => ({
+            id: m.id, court: m.court, scheduledAt: m.scheduled_at, status: m.status,
+            score: (m.sets ?? []).map((x) => x.join("-")).join(", "),
+            a: `${m.a1p.full_name} & ${m.a2p.full_name}`, b: `${m.b1p.full_name} & ${m.b2p.full_name}`,
+            label: [m.tournament_categories ? categoryLabel(m.tournament_categories.division, m.tournament_categories.level) : "", m.round_label].filter(Boolean).join(" · "),
+          }))} />
         </Section>
       ))}
     </div>

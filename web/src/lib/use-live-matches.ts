@@ -53,7 +53,12 @@ export function useLiveMatches(initial: MatchRow[], scope: LiveScope) {
           const res = await fetch(urlOf(scope), { cache: "no-store" });
           if (!res.ok || !alive) return;
           const data = (await res.json()) as MatchRow[];
-          setState({ base: base.current, rows: data });
+          // never step back: the cached copy can be a moment older than a push we already applied
+          setState((prev) => {
+            const cur = prev.base === base.current ? prev.rows : base.current;
+            const have = new Map<string, MatchRow>(cur.map((m) => [m.id, m] as [string, MatchRow]));
+            return { base: base.current, rows: data.map((m) => { const o = have.get(m.id); return o && o.version > m.version ? o : m; }) };
+          });
           const have = new Set(data.map((m) => m.id));
           let again: number | null = null;
           for (const [id, tries] of missing) {
@@ -112,7 +117,11 @@ export function useLiveMatches(initial: MatchRow[], scope: LiveScope) {
       });
     });
 
-    const poll = setInterval(() => { if (!channelOk(channel)) refetch(); }, POLL_MS);
+    // Safety net: re-read every 5 s while the live connection is down, and every
+    // 10 s even when it's up (cheap: the endpoint is CDN-cached), so a missed or
+    // blocked push can never leave a screen stuck on an old score.
+    let ticks = 0;
+    const poll = setInterval(() => { ticks++; if (!channelOk(channel) || ticks % 2 === 0) refetch(); }, POLL_MS);
 
     return () => {
       alive = false;
