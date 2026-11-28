@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Avatar, Button, ButtonLink, Card, Empty, LevelBadge, Notice, PageHeader, Pill, Section } from "@/components/ui";
+import { PlayerAnalytics } from "@/components/player-analytics";
 import { getWhoami } from "@/lib/auth";
 import {
   categoryLabel, DIVISION_LABEL, type Division, fmtDate, fmtRating, type Level, ratingRange, SEEDABLE_SD,
@@ -78,7 +79,7 @@ export default async function MePage() {
           </div>
         </div>
         <div className="text-right">
-          <p className="text-3xl font-black tabular">{fmtRating(r?.rating)}</p>
+          <p className="text-3xl score font-bold">{fmtRating(r?.rating)}</p>
           <p className="text-xs text-ink-3">{r ? `likely ${ratingRange(r.rating, r.sd)}` : "unrated"}</p>
         </div>
       </Card>
@@ -89,6 +90,10 @@ export default async function MePage() {
         <ButtonLink href={`/players/${p.id}`} variant="secondary">My public profile</ButtonLink>
         <ButtonLink href="/me/profile" variant="secondary">Edit details</ButtonLink>
       </div>
+
+      <Section title="My game">
+        <PlayerAnalytics supabase={supabase} playerId={p.id} self />
+      </Section>
 
       {((incoming.data ?? []) as unknown as Incoming[]).length > 0 && (
         <Section title="Partner requests">

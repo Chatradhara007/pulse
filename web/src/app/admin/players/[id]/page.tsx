@@ -38,7 +38,7 @@ export default async function AdminPlayer({ params }: PageProps<"/admin/players/
         <Card className="space-y-2 p-5 text-sm">
           {r ? (
             <>
-              <p><span className="text-3xl font-black tabular">{fmtRating(r.rating)}</span> <span className="text-ink-2">likely {ratingRange(r.rating, r.sd)} · {r.n_matches} matches · {r.n_partners} partners · first entered {r.entry_category}</span></p>
+              <p><span className="text-3xl score font-bold">{fmtRating(r.rating)}</span> <span className="text-ink-2">likely {ratingRange(r.rating, r.sd)} · {r.n_matches} matches · {r.n_partners} partners · first entered {r.entry_category}</span></p>
               {r.n_partners !== null && r.n_partners <= 1 && (
                 <Notice tone="warn">Only one partner ever: the data rates the pair, not this person (partner correlation {Number(r.partner_corr).toFixed(2)}).</Notice>
               )}

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, cx, inputCls, LiveBadge, Notice, Pill } from "@/components/ui";
-import { type MatchRow, RESULT_LABEL, type Scoring } from "@/lib/queries";
+import { type MatchRow, RESULT_LABEL, type Scoring, sideName } from "@/lib/queries";
 import { rulesOf, setComplete, setsToWin, setsWon, scoringLabel } from "@/lib/scoring";
 import { createClient } from "@/lib/supabase/client";
 import { useLiveMatches } from "@/lib/use-live-matches";
@@ -89,11 +89,11 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
     const { data } = await supabase.from("matches")
       .select("id, court, a1p:players!matches_a1_fkey(full_name), a2p:players!matches_a2_fkey(full_name), b1p:players!matches_b1_fkey(full_name), b2p:players!matches_b2_fkey(full_name)")
       .eq("tournament_id", initial.tournament_id).eq("status", "live").neq("id", initial.id);
-    type R = { id: string; court: string; a1p: { full_name: string }; a2p: { full_name: string }; b1p: { full_name: string }; b2p: { full_name: string } };
+    type R = { id: string; court: string; a1p: { full_name: string }; a2p: { full_name: string } | null; b1p: { full_name: string }; b2p: { full_name: string } | null };
     const first = (n: string) => n.split(" ")[0];
     setOtherLive(((data ?? []) as unknown as R[]).map((r) => ({
       id: r.id, court: r.court,
-      who: `${first(r.a1p.full_name)} & ${first(r.a2p.full_name)} v ${first(r.b1p.full_name)} & ${first(r.b2p.full_name)}`,
+      who: `${first(r.a1p.full_name)}${r.a2p ? ` & ${first(r.a2p.full_name)}` : ""} v ${first(r.b1p.full_name)}${r.b2p ? ` & ${first(r.b2p.full_name)}` : ""}`,
     })));
   }, [supabase, initial.tournament_id, initial.id]);
   useEffect(() => {
@@ -224,7 +224,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
     if (error) setErr(error.message); else router.refresh();
   }
 
-  const teams: [string, string] = [`${server.a1p.full_name} & ${server.a2p.full_name}`, `${server.b1p.full_name} & ${server.b2p.full_name}`];
+  const teams: [string, string] = [sideName(server, "a"), sideName(server, "b")];
   const short = (t: string) => t.split(" & ").map((n) => n.split(" ")[0]).join(" & ");
   const cur = view.sets.length ? view.sets[view.sets.length - 1]! : [0, 0];
   const [pa, pb] = view.pts.split("-");
@@ -272,7 +272,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
           {([0, 1] as const).map((side) => (
             <div key={side} className={cx(side ? "order-3" : "order-1")}>
               <p className="truncate text-xs font-semibold text-ink-2">{short(teams[side])}</p>
-              <p className="text-4xl font-black tabular">{cur[side]}</p>
+              <p className="text-4xl score font-bold">{cur[side]}</p>
             </div>
           ))}
           <p className="order-2 pb-2 text-xs uppercase tracking-wide text-ink-3">Games</p>
@@ -280,7 +280,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
         {live && !decided && (
           <div className="mt-3 rounded-xl bg-surface-2 py-3">
             <p className="text-xs uppercase tracking-wide text-ink-3">Current game</p>
-            <p className="text-5xl font-black tabular">{pa} <span className="text-ink-3">–</span> {pb}</p>
+            <p className="score text-6xl font-bold">{pa} <span className="text-ink-3">–</span> {pb}</p>
           </div>
         )}
         <p className="mt-2 text-xs text-ink-3">{scoringLabel(scoring)}</p>
@@ -299,10 +299,12 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
                 const sd = side ? "b" : "a";
                 return (
                   <button key={side} type="button" onClick={() => tap(pointOp(scoring, view.sets, view.pts, sd))}
-                    className={cx("relative min-h-44 rounded-3xl px-3 text-white shadow-sm active:scale-[0.97]", side ? "bg-red-600" : "bg-green-600")}>
-                    <span className="block text-6xl font-black tabular">{side ? pb : pa}</span>
-                    <span className="mt-2 block truncate text-sm font-semibold opacity-90">{short(teams[side])}</span>
-                    {view.serving === sd && <span aria-label="serving" className="absolute bottom-3 right-3 h-5 w-5 rounded-full bg-ball" />}
+                    aria-label={`Point to ${teams[side]}`}
+                    className="relative min-h-48 rounded-3xl border border-line bg-surface-2 px-3 text-ink transition active:scale-[0.97] active:border-brand">
+                    <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">Point</span>
+                    <span className="score mt-1 block text-7xl font-bold leading-none text-brand">{side ? pb : pa}</span>
+                    <span className="mt-3 block truncate text-[15px] font-semibold">{short(teams[side])}</span>
+                    {view.serving === sd && <span aria-label="serving" className="absolute right-3 top-3 h-4 w-4 rounded-full bg-ball" />}
                   </button>
                 );
               })}

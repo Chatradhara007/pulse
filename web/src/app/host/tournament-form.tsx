@@ -46,7 +46,11 @@ export function TournamentForm() {
   return (
     <form onSubmit={submit} className="space-y-6">
       {err && <Notice tone="danger">{err}</Notice>}
-      <Card className="space-y-4 p-5">
+      <Card className="space-y-4 p-5 md:p-6">
+        <div className="flex items-center gap-3">
+          <span className="score grid h-8 w-8 place-items-center rounded-full bg-ink text-lg font-bold text-bg">1</span>
+          <div><p className="text-[17px] font-bold">Event details</p><p className="text-sm text-ink-2">What players see on the public page.</p></div>
+        </div>
         <Field label="Name"><input className={inputCls} required minLength={3} maxLength={100} value={f.name}
           placeholder="e.g. Gachibowli Monthly Open" onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="Venue"><input className={inputCls} maxLength={120} value={f.venue}
@@ -66,19 +70,19 @@ export function TournamentForm() {
         </Field>
       </Card>
 
-      <Card className="space-y-4 p-5">
-        <div>
-          <p className="font-bold">Categories</p>
-          <p className="text-sm text-ink-2">Players only see the categories their rating allows.</p>
+      <Card className="space-y-5 p-5 md:p-6">
+        <div className="flex items-center gap-3">
+          <span className="score grid h-8 w-8 place-items-center rounded-full bg-ink text-lg font-bold text-bg">2</span>
+          <div><p className="text-[17px] font-bold">Categories</p><p className="text-sm text-ink-2">Turn on the ones you&apos;re running. Players only see categories their rating allows. You can change rules later.</p></div>
         </div>
         {DIVISIONS.map((d) => (
           <div key={d} className="space-y-2">
-            <p className="text-sm font-bold uppercase tracking-wide text-ink-3">{DIVISION_LABEL[d]}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-2">{DIVISION_LABEL[d]}</p>
             {LEVEL_ORDER.map((l) => {
               const c = cats[key(d, l)]!;
               const set = (patch: Partial<CatDraft>) => setCats({ ...cats, [key(d, l)]: { ...c, ...patch } });
               return (
-                <div key={l} className={cx("flex flex-wrap items-center gap-3 rounded-xl border p-3", c.on ? "border-brand bg-brand-soft/40" : "border-line")}>
+                <div key={l} className={cx("flex flex-wrap items-center gap-3 rounded-xl border p-3.5 transition", c.on ? "border-brand bg-surface-2" : "border-line hover:border-ink-3")}>
                   <label className="flex min-w-28 flex-1 items-center gap-2 font-semibold">
                     <input type="checkbox" checked={c.on} onChange={(e) => set({ on: e.target.checked })} className="h-5 w-5 accent-[var(--brand)]" />
                     {LEVEL_LABEL[l]}
@@ -87,11 +91,11 @@ export function TournamentForm() {
                     <>
                       <label className="flex items-center gap-1.5 text-sm">Teams
                         <input type="number" min={2} max={256} value={c.max_teams} onChange={(e) => set({ max_teams: Number(e.target.value) })}
-                          className="w-20 rounded-lg border border-line bg-surface px-2 py-1.5" />
+                          className="score min-h-10 w-20 rounded-[10px] border border-line bg-surface px-2 text-lg" />
                       </label>
                       <label className="flex items-center gap-1.5 text-sm">Fee ₹
                         <input type="number" min={0} step={100} value={c.entry_fee} onChange={(e) => set({ entry_fee: Number(e.target.value) })}
-                          className="w-24 rounded-lg border border-line bg-surface px-2 py-1.5" />
+                          className="score min-h-10 w-24 rounded-[10px] border border-line bg-surface px-2 text-lg" />
                       </label>
                       <div className="w-full"><ScoringEditor value={c.scoring} onChange={(v) => set({ scoring: v })} compact /></div>
                     </>
@@ -102,7 +106,12 @@ export function TournamentForm() {
           </div>
         ))}
       </Card>
-      <Button type="submit" className="w-full" disabled={busy}>{busy ? "Creating…" : "Create tournament"}</Button>
+      <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4 md:bottom-4">
+        <p className="min-w-0 flex-1 text-sm text-ink-2">
+          {Object.values(cats).filter((c) => c.on).length} categor{Object.values(cats).filter((c) => c.on).length === 1 ? "y" : "ies"} on · saved as a draft only you can see
+        </p>
+        <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create tournament"}</Button>
+      </div>
     </form>
   );
 }

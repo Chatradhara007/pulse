@@ -19,7 +19,9 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
   const supabase = await createClient();
   const today = new Date().toISOString().slice(0, 10);
 
+  const sport = sp.sport === "padel" || sp.sport === "pickleball" ? sp.sport : null;
   let q = supabase.from("tournaments").select(TOURNAMENT_SELECT);
+  if (sport) q = q.eq("sport", sport);
   if (tab === "upcoming") q = q.in("status", ["open", "closed"]).gte("ends_on", today).order("starts_on");
   if (tab === "live") q = q.eq("status", "live").order("starts_on");
   if (tab === "past") q = q.in("status", ["completed", "submitted"]).order("starts_on", { ascending: false });
@@ -30,12 +32,20 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
     <div className="space-y-5">
       <PageHeader title="Tournaments" sub="Every event run on PULSE: upcoming, live and past."
         action={me.is_host ? <ButtonLink href="/host/new">+ New tournament</ButtonLink> : undefined} />
-      <div className="flex gap-2" role="tablist">
+      <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.map((t) => (
-          <Link key={t.key} href={`/tournaments?tab=${t.key}`} role="tab" aria-selected={tab === t.key}
-            className={cx("rounded-full px-4 py-2 text-sm font-semibold",
-              tab === t.key ? "bg-brand text-brand-ink" : "border border-line bg-surface text-ink-2")}>
+          <Link key={t.key} href={`/tournaments?tab=${t.key}${sport ? `&sport=${sport}` : ""}`} role="tab" aria-selected={tab === t.key}
+            className={cx("inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold",
+              tab === t.key ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:text-ink")}>
             {t.label}
+          </Link>
+        ))}
+        <span className="mx-1 w-px self-stretch bg-line" aria-hidden />
+        {([[null, "All sports"], ["padel", "Padel"], ["pickleball", "Pickleball"]] as const).map(([k, label]) => (
+          <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} aria-current={sport === k ? "true" : undefined}
+            className={cx("inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold",
+              sport === k ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:text-ink")}>
+            {label}
           </Link>
         ))}
       </div>

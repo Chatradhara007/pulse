@@ -8,6 +8,7 @@ export interface Whoami {
   is_host: boolean;
   is_admin: boolean;
   is_scorer: boolean;
+  is_food_partner?: boolean;
 }
 
 const ANON: Whoami = { signed_in: false, email: null, player_id: null, is_host: false, is_admin: false, is_scorer: false };
@@ -16,10 +17,16 @@ const ANON: Whoami = { signed_in: false, email: null, player_id: null, is_host: 
  *  request). Used only to decide what to show — the database enforces access. */
 export const getWhoami = cache(async (): Promise<Whoami> => {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return ANON;
+  // one round trip: the database reads the caller from the session token itself
   const { data } = await supabase.rpc("whoami");
-  return (data as unknown as Whoami) ?? ANON;
+  return (data as unknown as Whoami | null) ?? ANON;
+});
+
+/** The signed-in user's id, read from the session token (no extra database trip). */
+export const getUserId = cache(async (): Promise<string | null> => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  return (data?.claims?.sub as string | undefined) ?? null;
 });
 
 /** Pages render in parallel with their layout, so a layout check alone does

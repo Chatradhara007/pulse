@@ -4,9 +4,9 @@ import { notFound } from "next/navigation";
 import { LiveMatches } from "@/components/live-matches";
 import { MatchEditor } from "@/components/match-editor";
 import { ButtonLink, Card, PageHeader, Section } from "@/components/ui";
-import { getWhoami } from "@/lib/auth";
+import { getUserId, getWhoami } from "@/lib/auth";
 import { categoryLabel, fmtDate, youtubeId } from "@/lib/format";
-import { MATCH_SELECT, type MatchRow } from "@/lib/queries";
+import { MATCH_SELECT, type MatchRow, sideName, sidePlayers } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Match" };
@@ -24,11 +24,11 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   const me = await getWhoami();
   let editor: ReactNode = null;
   if (me.signed_in && (me.is_host || me.is_admin)) {
-    const [{ data: t }, { data: { user } }] = await Promise.all([
+    const [{ data: t }, userId] = await Promise.all([
       supabase.from("tournaments").select("status, host_user").eq("id", m.tournament_id).single(),
-      supabase.auth.getUser(),
+      getUserId(),
     ]);
-    const isHost = (t?.host_user === user?.id && me.is_host) || me.is_admin;
+    const isHost = (t?.host_user === userId && me.is_host) || me.is_admin;
     if (isHost && t && !["submitted", "cancelled"].includes(t.status) && m.status !== "voided") {
       const [{ data: courts }, { data: entries }, { data: group }] = await Promise.all([
         supabase.from("tournament_courts").select("name").eq("tournament_id", m.tournament_id).order("sort"),
@@ -62,7 +62,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader back={{ href: `/tournaments/${m.tournament_id}`, label: m.tournaments?.name ?? "Tournament" }}
-        title={`${m.a1p.full_name.split(" ")[0]} & ${m.a2p.full_name.split(" ")[0]} vs ${m.b1p.full_name.split(" ")[0]} & ${m.b2p.full_name.split(" ")[0]}`}
+        title={`${sideName(m, "a", (n) => n.split(" ")[0]!)} vs ${sideName(m, "b", (n) => n.split(" ")[0]!)}`}
         sub={[cat && categoryLabel(cat.division, cat.level), m.round_label, m.court, fmtDate(m.played_on)].filter(Boolean).join(" · ")} />
 
       <LiveMatches initial={[m]} scope={{ kind: "match", id }} />
@@ -86,7 +86,7 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
 
       <Section title="Players">
         <Card className="divide-y divide-line">
-          {[m.a1p, m.a2p, m.b1p, m.b2p].map((p) => (
+          {[...sidePlayers(m, "a"), ...sidePlayers(m, "b")].map((p) => (
             <Link key={p.id} href={`/players/${p.id}`} className="block px-4 py-3 font-semibold hover:bg-surface-2">{p.full_name}</Link>
           ))}
         </Card>

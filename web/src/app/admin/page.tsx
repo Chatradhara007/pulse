@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, Notice, PageHeader, Pill, Section } from "@/components/ui";
+import { Card, Notice, PageHeader, Pill, Section, Stat } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { isAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -52,13 +52,7 @@ export default async function AdminHome() {
       {health.emails_failed > 0 && <Notice tone="danger">{health.emails_failed} emails failed to send. Check the email settings.</Notice>}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {tiles.map(([k, v, s]) => (
-          <Card key={k} className="p-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-3">{k}</p>
-            <p className="mt-1 text-2xl font-black tabular">{v}</p>
-            <p className="text-xs text-ink-3">{s}</p>
-          </Card>
-        ))}
+        {tiles.map(([k, v, s]) => <Stat key={k} label={k} value={v} note={s} />)}
       </div>
 
       <Section title="Rating engine">

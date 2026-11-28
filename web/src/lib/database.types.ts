@@ -23,7 +23,139 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "admins": {
+            "food_items": {
+                  Row: {
+                    "id": string,"stall_id": string,"name": string,"description": string,"section": string,"veg": boolean,"price": number,"available": boolean,"sort": number,"created_at": string
+                  }
+                  Insert: {
+                    "id"?: string,"stall_id": string,"name": string,"description"?: string,"section"?: string,"veg"?: boolean,"price": number,"available"?: boolean,"sort"?: number,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"stall_id"?: string,"name"?: string,"description"?: string,"section"?: string,"veg"?: boolean,"price"?: number,"available"?: boolean,"sort"?: number,"created_at"?: string
+                  }
+                  Relationships: []
+                },"food_orders": {
+                  Row: {
+                    "id": string,"stall_id": string,"tournament_id": string,"number": number,"code": string,"user_id": string | null,"name": string,"phone": string,"items": Json,"note": string,"fulfilment": string,"court": string | null,"pay_mode": string,"subtotal": number,"delivery_fee": number,"total": number,"paid": boolean,"status": Database["public"]['Enums']["food_order_status"],"times": Json,"cancel_reason": string | null,"created_at": string
+                  }
+                  Insert: {
+                    "id"?: string,"stall_id": string,"tournament_id": string,"number": number,"code": string,"user_id"?: string | null,"name": string,"phone": string,"items": Json,"note"?: string,"fulfilment": string,"court"?: string | null,"pay_mode": string,"subtotal": number,"delivery_fee"?: number,"total": number,"paid"?: boolean,"status"?: Database["public"]['Enums']["food_order_status"],"times"?: Json,"cancel_reason"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"stall_id"?: string,"tournament_id"?: string,"number"?: number,"code"?: string,"user_id"?: string | null,"name"?: string,"phone"?: string,"items"?: Json,"note"?: string,"fulfilment"?: string,"court"?: string | null,"pay_mode"?: string,"subtotal"?: number,"delivery_fee"?: number,"total"?: number,"paid"?: boolean,"status"?: Database["public"]['Enums']["food_order_status"],"times"?: Json,"cancel_reason"?: string | null,"created_at"?: string
+                  }
+                  Relationships: []
+                },"xb_nodes": {
+                  Row: {
+                    "id": string,"draw_id": string,"bracket": string,"round": number,"idx": number,"label": string,"entry_a": string | null,"entry_b": string | null,"a_bye": boolean,"b_bye": boolean,"match_id": string | null,"winner_entry": string | null,"needed": boolean
+                  }
+                  Insert: {
+                    "id"?: string,"draw_id"?: string,"bracket"?: string,"round"?: number,"idx"?: number,"label"?: string,"entry_a"?: string | null,"entry_b"?: string | null,"a_bye"?: boolean,"b_bye"?: boolean,"match_id"?: string | null,"winner_entry"?: string | null,"needed"?: boolean
+                  }
+                  Update: {
+                    "id"?: string,"draw_id"?: string,"bracket"?: string,"round"?: number,"idx"?: number,"label"?: string,"entry_a"?: string | null,"entry_b"?: string | null,"a_bye"?: boolean,"b_bye"?: boolean,"match_id"?: string | null,"winner_entry"?: string | null,"needed"?: boolean
+                  }
+                  Relationships: []
+                },"ladder_positions": {
+                  Row: {
+                    "category_id": string,"entry_id": string,"position": number
+                  }
+                  Insert: {
+                    "category_id"?: string,"entry_id"?: string,"position"?: number
+                  }
+                  Update: {
+                    "category_id"?: string,"entry_id"?: string,"position"?: number
+                  }
+                  Relationships: []
+                },"ladder_challenges": {
+                  Row: {
+                    "id": string,"category_id": string,"challenger": string,"challenged": string,"status": string,"created_at": string,"respond_by": string,"responded_at": string | null,"match_id": string | null
+                  }
+                  Insert: {
+                    "id"?: string,"category_id"?: string,"challenger"?: string,"challenged"?: string,"status"?: string,"created_at"?: string,"respond_by"?: string,"responded_at"?: string | null,"match_id"?: string | null
+                  }
+                  Update: {
+                    "id"?: string,"category_id"?: string,"challenger"?: string,"challenged"?: string,"status"?: string,"created_at"?: string,"respond_by"?: string,"responded_at"?: string | null,"match_id"?: string | null
+                  }
+                  Relationships: []
+                },"squads": {
+                  Row: {
+                    "id": string,"category_id": string,"name": string,"created_at": string,"captain": string | null
+                  }
+                  Insert: {
+                    "id"?: string,"category_id"?: string,"name"?: string,"created_at"?: string,"captain"?: string | null
+                  }
+                  Update: {
+                    "id"?: string,"category_id"?: string,"name"?: string,"created_at"?: string,"captain"?: string | null
+                  }
+                  Relationships: []
+                },"squad_players": {
+                  Row: {
+                    "squad_id": string,"category_id": string,"player_id": string
+                  }
+                  Insert: {
+                    "squad_id"?: string,"category_id"?: string,"player_id"?: string
+                  }
+                  Update: {
+                    "squad_id"?: string,"category_id"?: string,"player_id"?: string
+                  }
+                  Relationships: []
+                },"ties": {
+                  Row: {
+                    "id": string,"category_id": string,"round": number,"home": string,"away": string,"scheduled_on": string | null,"starts_at": string | null,"court": string
+                  }
+                  Insert: {
+                    "id"?: string,"category_id"?: string,"round"?: number,"home"?: string,"away"?: string,"scheduled_on"?: string | null,"starts_at"?: string | null,"court"?: string
+                  }
+                  Update: {
+                    "id"?: string,"category_id"?: string,"round"?: number,"home"?: string,"away"?: string,"scheduled_on"?: string | null,"starts_at"?: string | null,"court"?: string
+                  }
+                  Relationships: []
+                },"tie_rubbers": {
+                  Row: {
+                    "tie_id": string,"no": number,"kind": string,"home_players": string[] | null,"away_players": string[] | null,"match_id": string | null,"conceded": string | null
+                  }
+                  Insert: {
+                    "tie_id"?: string,"no"?: number,"kind"?: string,"home_players"?: string[] | null,"away_players"?: string[] | null,"match_id"?: string | null,"conceded"?: string | null
+                  }
+                  Update: {
+                    "tie_id"?: string,"no"?: number,"kind"?: string,"home_players"?: string[] | null,"away_players"?: string[] | null,"match_id"?: string | null,"conceded"?: string | null
+                  }
+                  Relationships: []
+                },"tournament_sponsors": {
+                  Row: {
+                    "id": string,"tournament_id": string,"brand_name": string,"tier": string,"logo_url": string | null,"website": string | null,"tagline": string,"status": string,"sort": number,"created_at": string
+                  }
+                  Insert: {
+                    "id"?: string,"tournament_id"?: string,"brand_name"?: string,"tier"?: string,"logo_url"?: string | null,"website"?: string | null,"tagline"?: string,"status"?: string,"sort"?: number,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"tournament_id"?: string,"brand_name"?: string,"tier"?: string,"logo_url"?: string | null,"website"?: string | null,"tagline"?: string,"status"?: string,"sort"?: number,"created_at"?: string
+                  }
+                  Relationships: []
+                },"food_invites": {
+                  Row: {
+                    "id": string,"tournament_id": string,"partner_id": string | null,"email": string | null,"place_name": string,"whatsapp": string | null,"note": string,"code": string,"status": Database["public"]["Enums"]["food_invite_status"],"reason": string | null,"invited_by": string | null,"stall_id": string | null,"created_at": string,"expires_at": string,"reminded_at": string | null,"responded_at": string | null
+                  }
+                  Insert: {
+                    "id"?: string,"tournament_id"?: string,"partner_id"?: string | null,"email"?: string | null,"place_name"?: string,"whatsapp"?: string | null,"note"?: string,"code"?: string,"status"?: Database["public"]["Enums"]["food_invite_status"],"reason"?: string | null,"invited_by"?: string | null,"stall_id"?: string | null,"created_at"?: string,"expires_at"?: string,"reminded_at"?: string | null,"responded_at"?: string | null
+                  }
+                  Update: {
+                    "id"?: string,"tournament_id"?: string,"partner_id"?: string | null,"email"?: string | null,"place_name"?: string,"whatsapp"?: string | null,"note"?: string,"code"?: string,"status"?: Database["public"]["Enums"]["food_invite_status"],"reason"?: string | null,"invited_by"?: string | null,"stall_id"?: string | null,"created_at"?: string,"expires_at"?: string,"reminded_at"?: string | null,"responded_at"?: string | null
+                  }
+                  Relationships: []
+                },"food_stalls": {
+                  Row: {
+                    "id": string,"tournament_id": string,"name": string,"location": string,"upi_id": string | null,"whatsapp": string | null,"accepting": boolean,"pay_upi": boolean,"pay_counter": boolean,"delivery": boolean,"delivery_fee": number,"sort": number,"created_at": string,"partner_id": string | null,"removed_at": string | null,"paused_by_host": boolean
+                  }
+                  Insert: {
+                    "id"?: string,"tournament_id": string,"name": string,"location"?: string,"upi_id"?: string | null,"whatsapp"?: string | null,"accepting"?: boolean,"pay_upi"?: boolean,"pay_counter"?: boolean,"delivery"?: boolean,"delivery_fee"?: number,"sort"?: number,"created_at"?: string,"partner_id"?: string | null,"removed_at"?: string | null,"paused_by_host"?: boolean
+                  }
+                  Update: {
+                    "id"?: string,"tournament_id"?: string,"name"?: string,"location"?: string,"upi_id"?: string | null,"whatsapp"?: string | null,"accepting"?: boolean,"pay_upi"?: boolean,"pay_counter"?: boolean,"delivery"?: boolean,"delivery_fee"?: number,"sort"?: number,"created_at"?: string,"partner_id"?: string | null,"removed_at"?: string | null,"paused_by_host"?: boolean
+                  }
+                  Relationships: []
+                },"admins": {
                   Row: {
                     "added_at": string,"email": string,"note": string | null
                   }
@@ -125,13 +257,13 @@ isOneToOne: false
                   ]
                 },"draws": {
                   Row: {
-                    "category_id": string,"created_at": string,"created_by": string | null,"format": string,"group_size": number,"health": NonNullable<Json>,"id": string,"published_at": string | null,"published_by": string | null,"qualifiers": number,"seeding": string,"status": string,"tournament_id": string
+                    "category_id": string,"created_at": string,"created_by": string | null,"format": string,"group_size": number,"health": NonNullable<Json>,"id": string,"published_at": string | null,"published_by": string | null,"qualifiers": number,"seeding": string,"status": string,"tournament_id": string,"extra": string | null
                   }
                   Insert: {
-                    "category_id": string,"created_at"?: string,"created_by"?: string | null,"format": string,"group_size"?: number,"health"?: NonNullable<Json>,"id"?: string,"published_at"?: string | null,"published_by"?: string | null,"qualifiers"?: number,"seeding"?: string,"status"?: string,"tournament_id": string
+                    "category_id": string,"created_at"?: string,"created_by"?: string | null,"format": string,"group_size"?: number,"health"?: NonNullable<Json>,"id"?: string,"published_at"?: string | null,"published_by"?: string | null,"qualifiers"?: number,"seeding"?: string,"status"?: string,"tournament_id": string,"extra"?: string | null
                   }
                   Update: {
-                    "category_id"?: string,"created_at"?: string,"created_by"?: string | null,"format"?: string,"group_size"?: number,"health"?: NonNullable<Json>,"id"?: string,"published_at"?: string | null,"published_by"?: string | null,"qualifiers"?: number,"seeding"?: string,"status"?: string,"tournament_id"?: string
+                    "category_id"?: string,"created_at"?: string,"created_by"?: string | null,"format"?: string,"group_size"?: number,"health"?: NonNullable<Json>,"id"?: string,"published_at"?: string | null,"published_by"?: string | null,"qualifiers"?: number,"seeding"?: string,"status"?: string,"tournament_id"?: string,"extra"?: string | null
                   }
                   Relationships: [
                     {
@@ -238,7 +370,7 @@ isOneToOne: false
                   ]
                 },"matches": {
                   Row: {
-                    "a1": string,"a1_side": string | null,"a2": string,"a2_side": string | null,"b1": string,"b1_side": string | null,"b2": string,"b2_side": string | null,"bracket_node": string | null,"category_id": string,"court": string,"created_at": string,"draw_id": string | null,"draw_round": number | null,"entry_a": string | null,"entry_b": string | null,"finished_at": string | null,"games_a": number,"games_b": number,"group_label": string | null,"id": string,"live_state": NonNullable<Json>,"played_on": string,"result": string,"result_note": string | null,"round_label": string,"scheduled_at": string | null,"score_updated_at": string | null,"score_updated_by": string | null,"sets": NonNullable<Json>,"stage": Database["public"]['Enums']["match_stage"],"started_at": string | null,"status": Database["public"]['Enums']["match_status"],"tournament_id": string,"updated_at": string,"version": number,"video_url": string | null,"void_reason": string | null,"winner": string | null,"match_state": Json | null
+                    "a1": string,"a1_side": string | null,"a2": string,"a2_side": string | null,"b1": string,"b1_side": string | null,"b2": string,"b2_side": string | null,"bracket_node": string | null,"category_id": string,"court": string,"created_at": string,"draw_id": string | null,"draw_round": number | null,"entry_a": string | null,"entry_b": string | null,"finished_at": string | null,"games_a": number,"games_b": number,"group_label": string | null,"id": string,"live_state": NonNullable<Json>,"played_on": string,"result": string,"result_note": string | null,"round_label": string,"scheduled_at": string | null,"score_updated_at": string | null,"score_updated_by": string | null,"sets": NonNullable<Json>,"stage": Database["public"]['Enums']["match_stage"],"started_at": string | null,"status": Database["public"]['Enums']["match_status"],"tournament_id": string,"updated_at": string,"version": number,"video_url": string | null,"void_reason": string | null,"winner": string | null,"match_state": Json | null,"pb_system": string | null
                   }
                   Insert: {
                     "a1": string,"a1_side"?: string | null,"a2": string,"a2_side"?: string | null,"b1": string,"b1_side"?: string | null,"b2": string,"b2_side"?: string | null,"bracket_node"?: string | null,"category_id": string,"court"?: string,"created_at"?: string,"draw_id"?: string | null,"draw_round"?: number | null,"entry_a"?: string | null,"entry_b"?: string | null,"finished_at"?: string | null,"games_a"?: number,"games_b"?: number,"group_label"?: string | null,"id"?: string,"live_state"?: NonNullable<Json>,"played_on": string,"result"?: string,"result_note"?: string | null,"round_label"?: string,"scheduled_at"?: string | null,"score_updated_at"?: string | null,"score_updated_by"?: string | null,"sets"?: NonNullable<Json>,"stage"?: Database["public"]['Enums']["match_stage"],"started_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"tournament_id": string,"updated_at"?: string,"version"?: number,"video_url"?: string | null,"void_reason"?: string | null,"winner"?: string | null
@@ -442,13 +574,13 @@ isOneToOne: false
                   ]
                 },"players": {
                   Row: {
-                    "aliases": (string)[],"avatar_url": string | null,"city": string,"created_at": string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id": string,"merged_into": string | null,"removed_at": string | null,"updated_at": string,"user_id": string | null
+                    "aliases": (string)[],"avatar_url": string | null,"city": string,"created_at": string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id": string,"merged_into": string | null,"removed_at": string | null,"updated_at": string,"user_id": string | null,"sports": string[]
                   }
                   Insert: {
-                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null,"sports"?: string[]
                   }
                   Update: {
-                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name"?: string,"gender"?: Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name"?: string,"gender"?: Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null,"sports"?: string[]
                   }
                   Relationships: [
                     {
@@ -562,13 +694,13 @@ isOneToOne: false
                   ]
                 },"tournament_categories": {
                   Row: {
-                    "division": Database["public"]['Enums']["division"],"entry_fee": number,"final_scoring": string | null,"format": string,"id": string,"knockout_scoring": string | null,"level": Database["public"]['Enums']["level"],"max_teams": number,"scoring": string,"tournament_id": string
+                    "division": Database["public"]['Enums']["division"],"entry_fee": number,"final_scoring": string | null,"format": string,"id": string,"knockout_scoring": string | null,"semi_scoring": string | null,"level": Database["public"]['Enums']["level"],"max_teams": number,"scoring": string,"tournament_id": string,"social_courts": number | null,"ladder_range": number,"ladder_days": number,"league_rubbers": string[],"league_deciders": boolean,"league_min_apps": number,"league_decider_rules": string | null,"league_decider_system": string | null,"league_decider_team": boolean
                   }
                   Insert: {
-                    "division": Database["public"]['Enums']["division"],"entry_fee"?: number,"format"?: string,"id"?: string,"level": Database["public"]['Enums']["level"],"max_teams": number,"scoring"?: string,"tournament_id": string
+                    "division": Database["public"]['Enums']["division"],"entry_fee"?: number,"format"?: string,"id"?: string,"level": Database["public"]['Enums']["level"],"max_teams": number,"scoring"?: string,"tournament_id": string,"social_courts"?: number | null,"ladder_range"?: number,"ladder_days"?: number,"league_rubbers"?: string[],"league_deciders"?: boolean,"league_min_apps"?: number,"league_decider_rules"?: string | null,"league_decider_system"?: string | null,"league_decider_team"?: boolean
                   }
                   Update: {
-                    "division"?: Database["public"]['Enums']["division"],"entry_fee"?: number,"format"?: string,"id"?: string,"level"?: Database["public"]['Enums']["level"],"max_teams"?: number,"scoring"?: string,"tournament_id"?: string
+                    "division"?: Database["public"]['Enums']["division"],"entry_fee"?: number,"format"?: string,"id"?: string,"level"?: Database["public"]['Enums']["level"],"max_teams"?: number,"scoring"?: string,"tournament_id"?: string,"social_courts"?: number | null,"ladder_range"?: number,"ladder_days"?: number,"league_rubbers"?: string[],"league_deciders"?: boolean,"league_min_apps"?: number,"league_decider_rules"?: string | null,"league_decider_system"?: string | null,"league_decider_team"?: boolean
                   }
                   Relationships: [
                     {
@@ -619,13 +751,13 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "cancel_reason": string | null,"city": string,"created_at": string,"description": string,"ends_on": string,"host_user": string,"id": string,"name": string,"poster_url": string | null,"recognised": boolean,"recognised_at": string | null,"registration_closes_at": string | null,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"stream_url": string | null,"submitted_at": string | null,"updated_at": string,"venue": string
+                    "cancel_reason": string | null,"city": string,"created_at": string,"description": string,"ends_on": string,"host_user": string,"id": string,"name": string,"poster_url": string | null,"recognised": boolean,"recognised_at": string | null,"registration_closes_at": string | null,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"stream_url": string | null,"submitted_at": string | null,"updated_at": string,"venue": string,"sport": string,"pb_system": string | null
                   }
                   Insert: {
-                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on": string,"host_user": string,"id"?: string,"name": string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string
+                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on": string,"host_user": string,"id"?: string,"name": string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on"?: string,"host_user"?: string,"id"?: string,"name"?: string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string
+                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on"?: string,"host_user"?: string,"id"?: string,"name"?: string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null
                   }
                   Relationships: [
                     
@@ -687,7 +819,146 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "admin_duplicate_candidates":
+            "cancel_food_order":
+{ Args: { "p_code": string,"p_order": string }; Returns: undefined
+                           },
+"food_order_status":
+{ Args: { "p_code": string,"p_order": string }; Returns: Json
+                           },
+"host_delete_food_item":
+{ Args: { "p_item": string }; Returns: undefined
+                           },
+"host_delete_food_stall":
+{ Args: { "p_stall": string }; Returns: undefined
+                           },
+"host_reset_kitchen":
+{ Args: { "p_stall": string }; Returns: Json
+                           },
+"host_save_food_item":
+{ Args: { "p_item": string | null,"p_stall": string,"p_value": Json }; Returns: string
+                           },
+"host_save_food_stall":
+{ Args: { "p_stall": string | null,"p_tournament": string,"p_value": Json }; Returns: string
+                           },
+"kitchen_board":
+{ Args: { "p_pin": string,"p_token": string }; Returns: Json
+                           },
+"save_food_partner":
+{ Args: { "p_value": Json }; Returns: string },
+"save_food_partner_menu":
+{ Args: { "p_items": Json }; Returns: number },
+"partner_dashboard":
+{ Args: Record<PropertyKey, never>; Returns: Json },
+"partner_staff_pin":
+{ Args: { "p_stall": string }; Returns: Json },
+"food_invite_view":
+{ Args: { "p_invite": string,"p_code"?: string | null }; Returns: Json },
+"respond_food_invite":
+{ Args: { "p_invite": string,"p_code": string | null,"p_accept": boolean,"p_reason"?: string | null,"p_items"?: string[] | null,"p_delivery"?: boolean,"p_delivery_fee"?: number }; Returns: Json },
+"search_food_partners":
+{ Args: { "p_query"?: string }; Returns: { "id": string,"name": string,"area": string,"cuisines": string[],"events": number,"orders": number,"items": number }[] },
+"host_sponsors":
+{ Args: { "p_tournament": string }; Returns: Json[] },
+"host_invite_brand":
+{ Args: { "p_tournament": string,"p_name": string,"p_tier"?: string,"p_email"?: string | null,"p_whatsapp"?: string | null,"p_ask"?: string }; Returns: Json },
+"host_add_sponsor":
+{ Args: { "p_tournament": string,"p_name": string,"p_tier"?: string,"p_logo_url"?: string | null,"p_website"?: string | null,"p_tagline"?: string,"p_offer"?: string,"p_amount"?: number | null }; Returns: string },
+"host_set_sponsor":
+{ Args: { "p_sponsor": string,"p_action": string,"p_sort"?: number | null }; Returns: undefined },
+"brand_invite_view":
+{ Args: { "p_invite": string,"p_code": string }; Returns: Json },
+"respond_brand_invite":
+{ Args: { "p_invite": string,"p_code": string,"p_accept": boolean,"p_name"?: string | null,"p_logo_url"?: string | null,"p_website"?: string | null,"p_tagline"?: string,"p_offer"?: string,"p_reason"?: string | null }; Returns: Json },
+"search_brand_directory":
+{ Args: { "p_tournament": string,"p_query"?: string }; Returns: { "id": string,"name": string,"category": string,"website": string | null,"email": string | null,"whatsapp": string | null,"phone": string,"contact_note": string,"invited": boolean }[] },
+"search_food_places":
+{ Args: { "p_tournament": string,"p_query"?: string }; Returns: { "id": string,"name": string,"category": string,"area": string,"rating": number | null,"reviews": number | null,"has_email": boolean,"has_phone": boolean,"maps_url": string | null,"invited": boolean }[] },
+"host_invite_food_place":
+{ Args: { "p_tournament": string,"p_place": string,"p_note"?: string }; Returns: Json },
+"host_invite_food_partner":
+{ Args: { "p_tournament": string,"p_partner"?: string | null,"p_email"?: string | null,"p_name"?: string | null,"p_whatsapp"?: string | null,"p_note"?: string }; Returns: Json },
+"host_cancel_food_invite":
+{ Args: { "p_invite": string }; Returns: undefined },
+"host_remind_food_invite":
+{ Args: { "p_invite": string }; Returns: Json },
+"host_food_invite_code":
+{ Args: { "p_invite": string }; Returns: string },
+"host_remove_food_stall":
+{ Args: { "p_stall": string }; Returns: undefined },
+"host_pause_food":
+{ Args: { "p_tournament": string,"p_paused": boolean }; Returns: number },
+"set_my_sports":
+{ Args: { "p_sports": string[] }; Returns: string[] },
+"create_pickleball_tournament":
+{ Args: { "p_name": string,"p_venue": string,"p_description": string,"p_starts_on": string,"p_ends_on": string,"p_registration_closes_at": string | null,"p_system": string,"p_categories": Json }; Returns: string },
+"register_single":
+{ Args: { "p_category": string }; Returns: string },
+"host_add_single":
+{ Args: { "p_category": string,"p_player": string,"p_reason"?: string }; Returns: string },
+"pb_generate_draw":
+{ Args: { "p_category": string,"p_format"?: string,"p_group_size"?: number,"p_qualifiers"?: number,"p_seeding"?: string }; Returns: string },
+"pb_social_next_round":
+{ Args: { "p_category": string }; Returns: number },
+"pb_social_undo_round":
+{ Args: { "p_category": string }; Returns: number },
+"pb_social_standings":
+{ Args: { "p_category": string }; Returns: { "player_id": string,"full_name": string,"played": number,"won": number,"points_for": number,"points_against": number,"sat_out": number,"rank": number }[] },
+"ladder_challenge":
+{ Args: { "p_category": string,"p_target": string,"p_challenger"?: string | null }; Returns: string },
+"ladder_respond":
+{ Args: { "p_challenge": string,"p_accept": boolean }; Returns: string },
+"ladder_report":
+{ Args: { "p_challenge": string,"p_sets": Json }; Returns: undefined },
+"ladder_set_order":
+{ Args: { "p_category": string,"p_entries": string[] }; Returns: undefined },
+"my_entry":
+{ Args: { "p_category": string }; Returns: string },
+"league_save_squad":
+{ Args: { "p_category": string,"p_squad": string | null,"p_name": string,"p_players": string[] | null }; Returns: string },
+"league_delete_squad":
+{ Args: { "p_squad": string }; Returns: undefined },
+"league_generate_fixtures":
+{ Args: { "p_category": string,"p_double"?: boolean,"p_first"?: string | null,"p_days"?: number }; Returns: number },
+"league_set_lineup":
+{ Args: { "p_tie": string,"p_side": string,"p_lineup": Json }; Returns: undefined },
+"league_concede":
+{ Args: { "p_tie": string,"p_no": number,"p_side": string }; Returns: undefined },
+"league_add_decider":
+{ Args: { "p_tie": string,"p_home": string[],"p_away": string[] }; Returns: string },
+"league_tie_summary":
+{ Args: { "p_tie": string }; Returns: Json },
+"league_tie_access":
+{ Args: { "p_tie": string }; Returns: boolean },
+"league_rubber_name":
+{ Args: { "p_tie": string,"p_no": number }; Returns: string },
+"league_add_tie":
+{ Args: { "p_category": string,"p_round": number,"p_home": string,"p_away": string,"p_starts_at"?: string | null,"p_court"?: string }; Returns: string },
+"league_update_tie":
+{ Args: { "p_tie": string,"p_starts_at": string | null,"p_court": string }; Returns: undefined },
+"league_set_decider":
+{ Args: { "p_category": string,"p_points": number,"p_win_by": number,"p_system": string | null,"p_team": boolean }; Returns: undefined },
+"league_set_captain":
+{ Args: { "p_squad": string,"p_player": string | null }; Returns: undefined },
+"league_start_rubber":
+{ Args: { "p_tie": string,"p_no": number,"p_home": string[],"p_away": string[] }; Returns: string },
+"league_table":
+{ Args: { "p_category": string }; Returns: { "squad_id": string,"name": string,"played": number,"won": number,"drawn": number,"lost": number,"points": number,"rubbers_for": number,"rubbers_against": number,"games_for": number,"games_against": number,"points_for": number,"points_against": number,"rank": number }[] },
+"kitchen_set_accepting":
+{ Args: { "p_accepting": boolean,"p_pin": string,"p_token": string }; Returns: undefined
+                           },
+"kitchen_set_available":
+{ Args: { "p_available": boolean,"p_item": string,"p_pin": string,"p_token": string }; Returns: undefined
+                           },
+"kitchen_set_paid":
+{ Args: { "p_order": string,"p_paid": boolean,"p_pin": string,"p_token": string }; Returns: undefined
+                           },
+"kitchen_set_status":
+{ Args: { "p_order": string,"p_pin": string,"p_reason"?: string,"p_status": Database["public"]['Enums']["food_order_status"],"p_token": string }; Returns: undefined
+                           },
+"place_food_order":
+{ Args: { "p_court"?: string,"p_fulfilment": string,"p_items": Json,"p_name": string,"p_note"?: string,"p_pay"?: string,"p_phone": string,"p_stall": string }; Returns: Json
+                           },
+"admin_duplicate_candidates":
 { Args: { "p_limit"?: number }; Returns: {
               "a": string,"a_name": string,"b": string,"b_name": string,"confidence": number,"why": string
             }[]
@@ -1049,6 +1320,9 @@ isOneToOne: false
 "swap_published_teams":
 { Args: { "p_draw": string,"p_entry_1": string,"p_entry_2": string }; Returns: undefined
                            },
+"host_set_match_format":
+{ Args: { "p_category": string,"p_final"?: string,"p_group": string,"p_knockout"?: string,"p_semi"?: string }; Returns: Json
+                           },
 "move_match_court":
 { Args: { "p_court": string,"p_match": string }; Returns: undefined
                            },
@@ -1114,7 +1388,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "division": "MD"|"WD"|"XD"|"OD","entry_status": "pending_partner"|"confirmed"|"solo_pool"|"withdrawn"|"cancelled"|"waitlisted","gender": "M"|"F","level": "beginner"|"medium"|"pro","match_stage": "group"|"knockout"|"plate"|"league"|"americano"|"supertiebreak","match_status": "scheduled"|"live"|"final"|"voided","request_status": "pending"|"accepted"|"declined"|"expired"|"cancelled","run_status": "queued"|"running"|"done"|"failed","tournament_status": "draft"|"open"|"closed"|"live"|"completed"|"submitted"|"cancelled"
+            "division": "MD"|"WD"|"XD"|"OD"|"MS"|"WS","food_order_status": "placed"|"accepted"|"preparing"|"ready"|"done"|"cancelled","food_invite_status": "pending"|"accepted"|"declined"|"cancelled"|"expired","entry_status": "pending_partner"|"confirmed"|"solo_pool"|"withdrawn"|"cancelled"|"waitlisted","gender": "M"|"F","level": "beginner"|"medium"|"pro","match_stage": "group"|"knockout"|"plate"|"league"|"americano"|"supertiebreak"|"ladder","match_status": "scheduled"|"live"|"final"|"voided","request_status": "pending"|"accepted"|"declined"|"expired"|"cancelled","run_status": "queued"|"running"|"done"|"failed","tournament_status": "draft"|"open"|"closed"|"live"|"completed"|"submitted"|"cancelled"
           }
           CompositeTypes: {
             [_ in never]: never

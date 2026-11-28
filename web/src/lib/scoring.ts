@@ -4,6 +4,7 @@
  * The database is the authority; this copy only lets screens recompute group
  * tables instantly from pushed scores without asking the server.
  */
+import { isPb, pbGameComplete, pbLabel, pbRules, pbTiebreak, type PbMatch } from "@/lib/pickleball";
 import { type MatchRow, SCORING_LABEL, type Scoring } from "@/lib/queries";
 
 /** Full scoring rules of a category (mirrors scoring_rules() in the database). */
@@ -32,6 +33,10 @@ export const PRESETS: Record<string, Rules> = {
 
 /** A preset key or a JSON rules object (as stored) -> full rules. */
 export function rulesOf(s: Scoring): Rules {
+  if (isPb(s)) {            // pickleball: a "set" is a game, "games" are points
+    const r = pbRules(s);
+    return { ...BASE, sets: r.best_of, games: r.points, win_by: r.win_by, tiebreak: false, tb_at: r.points, decider: "set", timed: false };
+  }
   if (s.startsWith("{")) {
     try { return { ...BASE, ...(JSON.parse(s) as Partial<Rules>) }; } catch { return BASE; }
   }
@@ -47,6 +52,7 @@ export function sameRules(a: Rules, b: Rules) {
 
 /** Plain-words summary, e.g. "Best of 3 · sets to 6 · tie-break to 7 at 6-6 · 3rd set super tie-break to 10". */
 export function scoringLabel(s: Scoring): string {
+  if (isPb(s)) return pbLabel(s);
   if (isPreset(s) && SCORING_LABEL[s]) return SCORING_LABEL[s];
   const r = rulesOf(s);
   if (r.timed) return "Free scoring (timed)";
@@ -62,6 +68,7 @@ export function setsToWin(s: Scoring) {
 }
 
 export function setComplete(s: Scoring, idx: number, a: number, b: number) {
+  if (isPb(s)) return pbGameComplete(pbRules(s), idx, a, b);
   const r = rulesOf(s);
   const hi = Math.max(a, b), lo = Math.min(a, b);
   if (r.timed) return false;
@@ -95,6 +102,7 @@ export interface StandingRow {
  *  set difference, game difference, games won, seed (same as group_standings
  *  in the database). A walkover counts as a straight-sets 6-0 win. */
 export function groupTable(entries: { entryId: string; seed: number }[], matches: MatchRow[], scoring: Scoring): StandingRow[] {
+  if (isPb(scoring)) return pbGroupTable(entries, matches, scoring);
   const t = new Map<string, StandingRow>(entries.map((e) => [e.entryId, {
     entryId: e.entryId, seed: e.seed, played: 0, won: 0, lost: 0, setsFor: 0, setsAgainst: 0, gamesFor: 0, gamesAgainst: 0, rank: 0,
   }]));
@@ -136,4 +144,36 @@ export function groupTable(entries: { entryId: string; seed: number }[], matches
     x.seed - y.seed);
   rows.forEach((r, i) => (r.rank = i + 1));
   return rows;
+}
+
+/** Pickleball pool table (rulebook §7): wins, then head-to-head when exactly two are
+ *  level, point difference among the tied teams, pool difference, fewest conceded.
+ *  setsFor/Against hold GAMES won/lost; gamesFor/Against hold POINTS. Walkovers and
+ *  retirements count as wins but never as points. Same as pb_group_standings. */
+export function pbGroupTable(entries: { entryId: string; seed: number }[], matches: MatchRow[], scoring: Scoring): StandingRow[] {
+  const t = new Map<string, StandingRow>(entries.map((e) => [e.entryId, {
+    entryId: e.entryId, seed: e.seed, played: 0, won: 0, lost: 0, setsFor: 0, setsAgainst: 0, gamesFor: 0, gamesAgainst: 0, rank: 0,
+  }]));
+  const ms: PbMatch[] = [];
+  for (const m of matches) {
+    if (m.status !== "final" || m.result === "cancelled" || !m.entry_a || !m.entry_b) continue;
+    const A = t.get(m.entry_a), B = t.get(m.entry_b);
+    if (!A || !B) continue;
+    const rules = m.scoring ?? scoring;
+    const [sa, sb] = setsWon(m, rules);
+    const counts = m.result === "played";
+    const pa = counts ? m.games_a : 0, pb = counts ? m.games_b : 0;
+    A.played++; B.played++;
+    if (m.winner === "a") { A.won++; B.lost++; } else if (m.winner === "b") { B.won++; A.lost++; }
+    A.setsFor += sa; A.setsAgainst += sb; B.setsFor += sb; B.setsAgainst += sa;
+    A.gamesFor += pa; A.gamesAgainst += pb; B.gamesFor += pb; B.gamesAgainst += pa;
+    if (m.winner) ms.push({ a: m.entry_a, b: m.entry_b, w: m.winner, pa: m.games_a, pb: m.games_b, counts });
+  }
+  const rows = [...t.values()];
+  const teams = rows.map((r) => ({ id: r.entryId, pf: r.gamesFor, pa: r.gamesAgainst, seed: r.seed }));
+  const wins = [...new Set(rows.map((r) => r.won))].sort((x, y) => y - x);
+  const order = wins.flatMap((w) => pbTiebreak(rows.filter((r) => r.won === w).sort((x, y) => x.seed - y.seed).map((r) => r.entryId), teams, ms));
+  const out = order.map((id) => t.get(id)!);
+  out.forEach((r, i) => (r.rank = i + 1));
+  return out;
 }

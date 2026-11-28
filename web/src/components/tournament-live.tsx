@@ -7,8 +7,9 @@ import { MatchCard } from "@/components/match-card";
 import { Card, cx, Empty, LevelBadge, LiveBadge, Pill } from "@/components/ui";
 import { LiveScoreRows, shortName } from "@/components/live-score";
 import { categoryLabel, DIVISION_LABEL, type Division, fmtTime, type Level, youtubeId } from "@/lib/format";
-import { type MatchRow, RESULT_LABEL, type Scoring } from "@/lib/queries";
+import { type MatchRow, RESULT_LABEL, type Scoring , sideName} from "@/lib/queries";
 import { groupTable, scoringLabel } from "@/lib/scoring";
+import { isPb } from "@/lib/pickleball";
 import { useLiveMatches } from "@/lib/use-live-matches";
 
 export interface LiveCategory { id: string; division: Division; level: Level; scoring: Scoring }
@@ -26,7 +27,7 @@ export interface EventInfo { name: string; dates: string; venue: string }
 export interface Court { name: string; stream_url: string | null }
 export type TeamNames = Record<string, string[]>;            // entry id → player names
 
-type Tab = "overview" | "draw" | "courts" | "scorecard" | "teams";
+type Tab = "overview" | "draw" | "standings" | "courts" | "scorecard" | "teams";
 
 export function TournamentLive(props: {
   tournamentId: string;
@@ -41,6 +42,11 @@ export function TournamentLive(props: {
   event: EventInfo;
   overview: ReactNode;
   teamsPanel: ReactNode;
+  /** pickleball Americano / Mexicano / ladder / league boards */
+  competition?: ReactNode;
+  competitionLabel?: string;
+  /** extra brackets (plate, losers' bracket) shown under a draw */
+  drawExtras?: Record<string, ReactNode>;
 }) {
   const { rows } = useLiveMatches(props.initialMatches, { kind: "tournament", id: props.tournamentId });
   const router = useRouter();
@@ -55,6 +61,7 @@ export function TournamentLive(props: {
   const tabs: { key: Tab; label: string; show: boolean }[] = [
     { key: "overview", label: "Overview", show: true },
     { key: "courts", label: props.status === "live" ? "Live courts" : "Courts", show: rows.length > 0 || props.courts.length > 0 },
+    { key: "standings", label: props.competitionLabel ?? "Standings", show: !!props.competition },
     { key: "draw", label: "Draw", show: props.draws.length > 0 },
     { key: "scorecard", label: "Scorecard", show: rows.some((m) => m.status === "final") },
     { key: "teams", label: "Teams", show: true },
@@ -73,12 +80,12 @@ export function TournamentLive(props: {
 
   return (
     <div className="space-y-5">
-      <div className="-mx-4 overflow-x-auto px-4">
-        <div className="flex w-max gap-1.5" role="tablist">
+      <div className="-mx-4 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
+        <div className="flex w-max gap-1" role="tablist">
           {visible.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => go(t.key)}
-              className={cx("flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap",
-                tab === t.key ? "bg-brand text-brand-ink" : "border border-line bg-surface text-ink-2")}>
+              className={cx("-mb-px flex min-h-12 items-center gap-1.5 border-b-2 px-3.5 text-[15px] font-semibold whitespace-nowrap",
+                tab === t.key ? "border-brand text-ink" : "border-transparent text-ink-3 hover:text-ink")}>
               {t.label}
               {t.key === "courts" && liveCount > 0 && <span className="live-dot inline-block h-2 w-2 rounded-full bg-live" aria-label={`${liveCount} live`} />}
             </button>
@@ -88,7 +95,8 @@ export function TournamentLive(props: {
 
       {tab === "overview" && props.overview}
       {tab === "courts" && <CourtsPanel rows={rows} courts={props.courts} streamUrl={props.streamUrl} />}
-      {tab === "draw" && <DrawPanel rows={rows} draws={props.draws} categories={props.categories} teams={props.teams} event={props.event} />}
+      {tab === "draw" && <DrawPanel rows={rows} draws={props.draws} categories={props.categories} teams={props.teams} event={props.event} extras={props.drawExtras} />}
+      {tab === "standings" && props.competition}
       {tab === "scorecard" && <ScorecardPanel rows={rows} categories={props.categories} />}
       {tab === "teams" && props.teamsPanel}
     </div>
@@ -141,11 +149,11 @@ function CourtsPanel({ rows, courts, streamUrl }: { rows: MatchRow[]; courts: Co
               <div className="space-y-1 border-t border-line px-4 py-2.5 text-xs text-ink-2">
                 {next && (
                   <p><span className="font-semibold text-ink">Next{next.scheduled_at ? ` · ${fmtTime(next.scheduled_at)}` : ""}:</span>{" "}
-                    {short(next.a1p.full_name)} & {short(next.a2p.full_name)} v {short(next.b1p.full_name)} & {short(next.b2p.full_name)}</p>
+                    {sideName(next, "a", short)} v {sideName(next, "b", short)}</p>
                 )}
                 {last && (
                   <p><span className="font-semibold text-ink">Last:</span>{" "}
-                    {short(last.a1p.full_name)} & {short(last.a2p.full_name)} v {short(last.b1p.full_name)} & {short(last.b2p.full_name)}
+                    {sideName(last, "a", short)} v {sideName(last, "b", short)}
                     {" "}<span className="tabular">{last.sets.map((s) => s.join("-")).join(", ")}</span></p>
                 )}
               </div>
@@ -183,7 +191,7 @@ function StreamButton({ url, label }: { url: string; label: string }) {
 }
 
 // ── draw sheet ───────────────────────────────────────────────────────────
-function DrawPanel({ rows, draws, categories, teams, event }: { rows: MatchRow[]; draws: DrawData[]; categories: LiveCategory[]; teams: TeamNames; event: EventInfo }) {
+function DrawPanel({ rows, draws, categories, teams, event, extras }: { rows: MatchRow[]; draws: DrawData[]; categories: LiveCategory[]; teams: TeamNames; event: EventInfo; extras?: Record<string, ReactNode> }) {
   const ordered = categories.filter((c) => draws.some((d) => d.category_id === c.id));
   const [cat, setCat] = useState(ordered[0]?.id ?? "");
   const d = draws.find((x) => x.category_id === cat);
@@ -196,13 +204,14 @@ function DrawPanel({ rows, draws, categories, teams, event }: { rows: MatchRow[]
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Category">
           {ordered.map((x) => (
             <button key={x.id} type="button" role="tab" aria-selected={x.id === cat} onClick={() => setCat(x.id)}
-              className={cx("rounded-lg px-3 py-1.5 text-sm font-semibold", x.id === cat ? "bg-ink text-bg" : "bg-surface-2 text-ink-2")}>
+              className={cx("min-h-10 rounded-full border px-3.5 text-sm font-semibold", x.id === cat ? "border-ink bg-ink text-bg" : "border-line text-ink")}>
               {categoryLabel(x.division, x.level)}
             </button>
           ))}
         </div>
       )}
       <DrawSheet d={d} category={c} ms={rows.filter((m) => m.draw_id === d.id)} teams={teams} event={event} />
+      {extras?.[d.id]}
     </div>
   );
 }
@@ -253,6 +262,7 @@ function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring
         const gm = ms.filter((m) => m.group_label === g && m.stage === "group");
         const table = groupTable(es.map((e) => ({ entryId: e.entry_id, seed: e.seed })), gm, scoring);
         const done = gm.length > 0 && gm.every((m) => m.status === "final");
+        const pb = isPb(scoring);
         return (
           <Card key={g} className="overflow-hidden">
             <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-2.5">
@@ -266,8 +276,9 @@ function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring
                   <th className="px-1.5 py-2 text-center font-semibold" title="Played">P</th>
                   <th className="px-1.5 py-2 text-center font-semibold" title="Won">W</th>
                   <th className="px-1.5 py-2 text-center font-semibold" title="Lost">L</th>
-                  <th className="px-3 py-2 text-center font-semibold">Games</th>
-                  <th className="px-3 py-2 text-center font-semibold text-ink" title="2 points per win">Pts</th>
+                  <th className="px-3 py-2 text-center font-semibold" title={pb ? "Points won and lost (walkovers and retirements left out)" : undefined}>{pb ? "Points" : "Games"}</th>
+                  {pb ? <th className="px-3 py-2 text-center font-semibold text-ink" title="Point difference">+/−</th>
+                      : <th className="px-3 py-2 text-center font-semibold text-ink" title="2 points per win">Pts</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -281,7 +292,7 @@ function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring
                       <td className="px-1.5 py-2 text-center">{r.won}</td>
                       <td className="px-1.5 py-2 text-center">{r.lost}</td>
                       <td className="px-3 py-2 text-center">{r.gamesFor}-{r.gamesAgainst}</td>
-                      <td className="px-3 py-2 text-center text-base font-black">{r.won * 2}</td>
+                      <td className="px-3 py-2 text-center text-base font-black">{pb ? `${r.gamesFor - r.gamesAgainst > 0 ? "+" : ""}${r.gamesFor - r.gamesAgainst}` : r.won * 2}</td>
                     </tr>
                   );
                 })}

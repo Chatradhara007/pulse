@@ -30,27 +30,19 @@ export default async function Home() {
 
   return (
     <div className="space-y-8">
-      <section className="overflow-hidden rounded-3xl bg-brand px-5 py-7 text-brand-ink md:px-8 md:py-10">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] opacity-80">Hyderabad padel</p>
-        <h1 className="mt-2 max-w-xl text-3xl font-black leading-tight tracking-tight md:text-4xl">
-          One fair rating. The right category, every time.
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-surface px-5 py-8 md:px-10 md:py-12">
+        <span aria-hidden className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-ball opacity-90 shadow-[inset_-28px_-18px_0_rgba(13,15,17,0.22)] md:-right-10 md:-top-10 md:h-72 md:w-72" />
+        <p className="relative text-xs font-bold uppercase tracking-[0.2em] text-ink-2">Hyderabad padel</p>
+        <h1 className="relative mt-3 max-w-xl text-[32px] font-bold leading-[1.08] tracking-tight md:text-5xl">
+          Scored live. Rated fairly.
         </h1>
-        <p className="mt-3 max-w-xl text-[15px] opacity-90">
-          Your PULSE rating comes only from real match results, so strong players play Advanced and beginners get fair draws.
-          Follow live scores and every player&apos;s history.
+        <p className="relative mt-3 max-w-xl text-[15px] text-ink-2 md:text-base">
+          Follow every court in real time. Your PULSE rating comes only from real match results, so every category gets fair draws.
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <ButtonLink href="/tournaments" className="bg-ball text-[#10200b] hover:opacity-90">Find a tournament</ButtonLink>
-          {me.is_host && (
-            <ButtonLink href="/host/new" variant="secondary" className="!border-white/40 !bg-transparent !text-white hover:!bg-white/10">
-              + New tournament
-            </ButtonLink>
-          )}
-          {!me.signed_in && (
-            <ButtonLink href="/login" variant="secondary" className="!border-white/40 !bg-transparent !text-white hover:!bg-white/10">
-              Sign in with Google
-            </ButtonLink>
-          )}
+        <div className="relative mt-6 flex flex-wrap gap-2">
+          <ButtonLink href="/tournaments">Find a tournament</ButtonLink>
+          {me.is_host && <ButtonLink href="/host/new" variant="secondary">+ New tournament</ButtonLink>}
+          {!me.signed_in && <ButtonLink href="/login" variant="secondary">Sign in with Google</ButtonLink>}
         </div>
       </section>
 
@@ -77,7 +69,7 @@ export default async function Home() {
                   <span className="w-5 text-sm font-bold text-ink-3 tabular">{i + 1}</span>
                   <Avatar name={r.players.full_name} size={34} />
                   <span className="min-w-0 flex-1 truncate font-semibold">{r.players.full_name}</span>
-                  <span className="font-black tabular">{fmtRating(r.rating)}</span>
+                  <span className="score text-xl font-bold text-brand">{fmtRating(r.rating)}</span>
                 </Link>
               )) : <p className="px-4 py-6 text-sm text-ink-2">No ratings yet.</p>}
             </Card>

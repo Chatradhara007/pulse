@@ -5,8 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Card, cx, Field, inputCls, LiveBadge, Notice, Pill } from "@/components/ui";
 import { ScoringEditor } from "@/components/scoring-editor";
 import { scoringLabel } from "@/lib/scoring";
-import { fmtTime } from "@/lib/format";
-import { type MatchRow, RESULT_LABEL, type Scoring } from "@/lib/queries";
+import { categoryLabel, fmtTime } from "@/lib/format";
+import { type MatchRow, RESULT_LABEL, type Scoring, sideName } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/client";
 import { useLiveMatches } from "@/lib/use-live-matches";
 import { useRpc } from "@/lib/use-rpc";
@@ -197,12 +197,12 @@ export function ScorersEditor({ tournamentId, scorers, matches, courts }: {
 }
 
 // ── entrants ─────────────────────────────────────────────────────────────
-type Found = { player_id: string; full_name: string; gender: "M" | "F"; city: string; rating: number | null; has_account: boolean };
+export type Found = { player_id: string; full_name: string; gender: "M" | "F"; city: string; rating: number | null; has_account: boolean };
 
 /** Search every PULSE player (this event's entrants first). Anyone new is typed in
  *  by name and created on the spot: no account or sign-in needed. */
-function PlayerPicker({ tournamentId, division, onPick, placeholder }: {
-  tournamentId: string; division: "MD" | "WD" | "XD" | "OD"; onPick: (p: Found) => void; placeholder: string;
+export function PlayerPicker({ tournamentId, division, onPick, placeholder }: {
+  tournamentId: string; division: "MD" | "WD" | "XD" | "OD" | "MS" | "WS"; onPick: (p: Found) => void; placeholder: string;
 }) {
   const [q, setQ] = useState("");
   const [res, setRes] = useState<Found[]>([]);
@@ -210,7 +210,7 @@ function PlayerPicker({ tournamentId, division, onPick, placeholder }: {
   const { run, busy, error } = useRpc();
   const supabase = useMemo(() => createClient(), []);
   const name = q.trim();
-  const genders: ("M" | "F")[] = division === "MD" ? ["M"] : division === "WD" ? ["F"] : ["M", "F"];
+  const genders: ("M" | "F")[] = division === "MD" || division === "MS" ? ["M"] : division === "WD" || division === "WS" ? ["F"] : ["M", "F"];
   const create = async (g: "M" | "F") => {
     const r = await run("host_create_player", { p_full_name: name, p_gender: g, p_phone: null }, { refresh: false });
     if (r.ok) {
@@ -253,7 +253,7 @@ function PlayerPicker({ tournamentId, division, onPick, placeholder }: {
   );
 }
 
-export function AddTeam({ tournamentId, categoryId, division }: { tournamentId: string; categoryId: string; division: "MD" | "WD" | "XD" | "OD" }) {
+export function AddTeam({ tournamentId, categoryId, division }: { tournamentId: string; categoryId: string; division: "MD" | "WD" | "XD" | "OD" | "MS" | "WS" }) {
   const { run, busy, error, setError } = useRpc();
   const [open, setOpen] = useState(false);
   const [p1, setP1] = useState<Found | null>(null);
@@ -280,7 +280,7 @@ export function AddTeam({ tournamentId, categoryId, division }: { tournamentId: 
   );
 }
 
-export function ReplacePlayer({ tournamentId, entryId, division, players }: { tournamentId: string; entryId: string; division: "MD" | "WD" | "XD" | "OD"; players: { id: string; name: string }[] }) {
+export function ReplacePlayer({ tournamentId, entryId, division, players }: { tournamentId: string; entryId: string; division: "MD" | "WD" | "XD" | "OD" | "MS" | "WS"; players: { id: string; name: string }[] }) {
   const { run, busy, error } = useRpc();
   const [open, setOpen] = useState(false);
   const [out, setOut] = useState(players[0]?.id ?? "");
@@ -314,7 +314,7 @@ export function ScoringSelect({ categoryId, scoring, locked, isAdmin }: { catego
   const [reason, setReason] = useState("");
   const [open, setOpen] = useState(false);
   if (locked && !isAdmin) {
-    return <span className="text-xs text-ink-3" title="Play has started, so the rules are fixed. An Admin can change them.">{scoringLabel(scoring)} · fixed</span>;
+    return <span className="text-xs text-ink-3">{scoringLabel(scoring)} · change it under Match settings → Match formats</span>;
   }
   if (!open) {
     return (
@@ -343,13 +343,117 @@ export function ScoringSelect({ categoryId, scoring, locked, isAdmin }: { catego
   );
 }
 
-// ── draw ─────────────────────────────────────────────────────────────────
-export function GenerateDraw({ categoryId, teams, hasDraft }: { categoryId: string; teams: number; hasDraft: boolean }) {
+// ── match format: settings per category, changeable mid-tournament ───────
+type FormatCat = { id: string; name: string; group: Scoring; knockout: Scoring | null; semi: Scoring | null; final: Scoring | null };
+
+export function FormatSettings({ categories }: { categories: FormatCat[] }) {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <h2 className="text-xl font-bold">Match formats</h2>
+        <p className="max-w-2xl text-[15px] text-ink-2">Change any stage&apos;s rules, even mid-tournament. Matches that haven&apos;t started switch to the new rules; live and finished matches keep theirs, so no score changes.</p>
+      </div>
+      <div className="space-y-3">
+        {categories.map((c) => <FormatRow key={c.id} c={c} />)}
+      </div>
+    </div>
+  );
+}
+
+function FormatRow({ c }: { c: FormatCat }) {
   const { run, busy, error } = useRpc();
-  const [f, setF] = useState({ format: teams >= 6 ? "groups_knockout" : teams >= 4 ? "round_robin" : "knockout", group: 4, q: 2 });
+  const [open, setOpen] = useState(false);
+  const [group, setGroup] = useState<Scoring>(c.group);
+  const [ko, setKo] = useState<Scoring | null>(c.knockout);
+  const [sf, setSf] = useState<Scoring | null>(c.semi);
+  const [fi, setFi] = useState<Scoring | null>(c.final);
+  const [done, setDone] = useState<string | null>(null);
+  const reset = () => { setGroup(c.group); setKo(c.knockout); setSf(c.semi); setFi(c.final); };
+  const stages: [string, string][] = [
+    ["Groups", scoringLabel(c.group)],
+    ["Quarter-finals", c.knockout ? scoringLabel(c.knockout) : "Same as groups"],
+    ["Semi-finals", c.semi ? scoringLabel(c.semi) : "Same as quarter-finals"],
+    ["Final", c.final ? scoringLabel(c.final) : "Same as quarter-finals"],
+  ];
+  const summary = (
+    <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      {stages.map(([k, v]) => (
+        <div key={k} className="rounded-xl bg-surface-2 px-3 py-2.5">
+          <dt className="text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">{k}</dt>
+          <dd className="mt-0.5 text-sm font-medium">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+  return (
+    <Card className="space-y-4 p-4 md:p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <p className="text-[17px] font-bold">{c.name}</p>
+          {done && !open && <p className="text-sm text-brand">{done}</p>}
+        </div>
+        {!open && (
+          <Button variant="secondary" className="shrink-0" onClick={() => { reset(); setDone(null); setOpen(true); }}>Edit rules</Button>
+        )}
+      </div>
+      {!open && summary}
+      {open && (
+        <div className="space-y-4">
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-2">Group stage</p>
+            <ScoringEditor value={group} onChange={setGroup} disabled={!!busy} compact />
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-wide text-ink-3">Quarter-finals (and earlier knockout rounds)</p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4" checked={ko === null} disabled={!!busy}
+                onChange={(e) => setKo(e.target.checked ? null : group)} /> Same as group stage
+            </label>
+            {ko !== null && <ScoringEditor value={ko} onChange={setKo} disabled={!!busy} compact />}
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-wide text-ink-3">Semi-finals</p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4" checked={sf === null} disabled={!!busy}
+                onChange={(e) => setSf(e.target.checked ? null : (ko ?? group))} /> Same as quarter-finals
+            </label>
+            {sf !== null && <ScoringEditor value={sf} onChange={setSf} disabled={!!busy} compact />}
+          </div>
+          <div className="space-y-1">
+            <p className="text-xs font-bold uppercase tracking-wide text-ink-3">Final</p>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="h-4 w-4" checked={fi === null} disabled={!!busy}
+                onChange={(e) => setFi(e.target.checked ? null : (ko ?? group))} /> Same as quarter-finals
+            </label>
+            {fi !== null && <ScoringEditor value={fi} onChange={setFi} disabled={!!busy} compact />}
+          </div>
+          {error && <Notice tone="danger">{error}</Notice>}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button disabled={!!busy} onClick={async () => {
+              const r = await run("host_set_match_format", { p_category: c.id, p_group: group, p_knockout: ko ?? "", p_semi: sf ?? "", p_final: fi ?? "" });
+              if (r.ok) {
+                const d = (r.data ?? {}) as { upcoming?: number; kept?: number };
+                setDone(`Saved. ${d.upcoming ?? 0} upcoming match${d.upcoming === 1 ? "" : "es"} use the new rules${d.kept ? `; ${d.kept} live or finished kept theirs` : ""}.`);
+                setOpen(false);
+              }
+            }}>{busy ? "Saving…" : "Save format"}</Button>
+            <Button variant="secondary" disabled={!!busy} onClick={() => { reset(); setOpen(false); }}>Cancel</Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────
+export function GenerateDraw({ categoryId, teams, hasDraft, pickleballFormat }: { categoryId: string; teams: number; hasDraft: boolean; pickleballFormat?: string }) {
+  const { run, busy, error } = useRpc();
+  const extra = pickleballFormat === "knockout_plate" || pickleballFormat === "double_elim";
+  const [f, setF] = useState({ format: extra ? pickleballFormat! : teams >= 6 ? "groups_knockout" : teams >= 4 ? "round_robin" : "knockout", group: 4, q: 2 });
   const make = (seeding: "random" | "custom") => {
     if (hasDraft && !window.confirm("Replace the current draft? Your changes to it are lost.")) return;
-    void run("generate_draw", { p_category: categoryId, p_format: f.format, p_group_size: f.group, p_qualifiers: f.q, p_seeding: seeding }, { tag: seeding });
+    void run(pickleballFormat ? "pb_generate_draw" : "generate_draw",
+      { p_category: categoryId, p_format: f.format, p_group_size: f.group, p_qualifiers: f.q, p_seeding: seeding }, { tag: seeding });
   };
   return (
     <div className="space-y-3">
@@ -359,6 +463,8 @@ export function GenerateDraw({ categoryId, teams, hasDraft }: { categoryId: stri
             <option value="groups_knockout">Groups, then knockout</option>
             <option value="round_robin">Round robin (everyone plays everyone)</option>
             <option value="knockout">Knockout only</option>
+            {pickleballFormat && <option value="knockout_plate">Knockout with a plate (first-round losers play on)</option>}
+            {pickleballFormat && <option value="double_elim">Double elimination (out after two losses)</option>}
           </select>
         </Field>
         {f.format === "groups_knockout" && (
@@ -729,31 +835,37 @@ export function MatchDay({ tournamentId, initial, courts }: { tournamentId: stri
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {names.map((c) => {
           const here = rows.filter((m) => (c === NO_COURT ? !m.court : m.court === c));
-          const live = here.find((m) => m.status === "live");
+          const lives = here.filter((m) => m.status === "live");
+          const live = lives[0];
           const next = here.filter((m) => m.status === "scheduled").sort((a, b) => (a.scheduled_at ?? "~").localeCompare(b.scheduled_at ?? "~"))[0];
           const m = live ?? next;
           const cur = m?.sets.length ? m.sets[m.sets.length - 1]! : [0, 0];
           return (
-            <Card key={c} className={cx("space-y-3 p-3", live && "border-live/40")}>
+            <Card key={c} className={cx("space-y-3 p-4", lives.length > 1 ? "border-live" : live && "border-live/40")}>
               <div className="flex items-center justify-between">
-                <p className="font-bold">{c}</p>
-                {live ? <LiveBadge /> : next ? <Pill>Next {next.scheduled_at ? fmtTime(next.scheduled_at) : ""}</Pill> : <Pill>Free</Pill>}
+                <h3 className="text-lg font-bold">{c}</h3>
+                {lives.length > 1 ? <Pill tone="live">Clash · {lives.length} live</Pill> : live ? <LiveBadge /> : next ? <Pill>Next {next.scheduled_at ? fmtTime(next.scheduled_at) : ""}</Pill> : <Pill tone="brand">Free</Pill>}
               </div>
+              {lives.length > 1 && (
+                <p className="rounded-lg bg-live-soft px-3 py-2 text-[13px] text-live">
+                  {lives.map((x) => x.round_label).join(" and ")} are both live here. Open one with Full scoring and use Change court.
+                </p>
+              )}
               {m ? (
                 <>
-                  <p className="text-xs text-ink-3">{m.round_label}{m.sets.length > 1 ? ` · sets ${m.sets.slice(0, -1).map((s) => s.join("-")).join(", ")}` : ""}</p>
+                  <p className="text-xs text-ink-2">{m.tournament_categories ? `${categoryLabel(m.tournament_categories.division, m.tournament_categories.level)} · ` : ""}{m.round_label}{m.sets.length > 1 ? ` · sets ${m.sets.slice(0, -1).map((s) => s.join("-")).join(", ")}` : ""}</p>
                   {(["a", "b"] as const).map((side) => (
                     <div key={side} className="flex items-center gap-2">
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                        {side === "a" ? `${short(m.a1p.full_name)} & ${short(m.a2p.full_name)}` : `${short(m.b1p.full_name)} & ${short(m.b2p.full_name)}`}
+                        {sideName(m, side, short)}
                       </span>
-                      <span className="w-8 text-right text-2xl font-black tabular">{cur[side === "a" ? 0 : 1]}</span>
+                      <span className="score w-9 text-right text-3xl font-bold">{cur[side === "a" ? 0 : 1]}</span>
                       <button type="button" disabled={!!busy || m.status === "final"} onClick={() => void tap(m, { type: "game", side })}
                         className="min-h-11 min-w-14 rounded-xl bg-brand font-black text-brand-ink disabled:opacity-40">+1</button>
                     </div>
                   ))}
                   <div className="flex flex-wrap gap-2 text-xs">
-                    {m.status === "scheduled" && <button type="button" className="font-semibold text-brand" onClick={() => void tap(m, { type: "start" })}>Start</button>}
+                    {m.status === "scheduled" && <button type="button" className="min-h-9 rounded-lg border border-line px-3 font-semibold text-ink" onClick={() => void tap(m, { type: "start" })}>Start</button>}
                     {live && <button type="button" className="font-semibold text-ink-2" onClick={() => void undo(m)}>Undo</button>}
                     <Link href={`/host/m/${m.id}`} className="ml-auto font-semibold text-brand">Full scoring →</Link>
                   </div>

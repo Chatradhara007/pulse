@@ -54,7 +54,7 @@ declare
   courts text[] := array['Court 1', 'Court 2'];
   pending int;
   guard int := 0;
-  group_rules text := '{"sets":1,"games":6,"win_by":2,"tiebreak":true,"tb_at":5,"tb_points":7}';   -- set to 6, tie-break at 5-5
+  group_rules text := '{"sets":1,"games":6,"win_by":2,"tiebreak":true,"tb_at":5,"tb_points":7,"tb_golden":true}';   -- set to 6, tie-break to 7 at 5-5, golden point at 6-6
   ko_rules    text := '{"sets":1,"games":7,"win_by":2,"tiebreak":true,"tb_at":6,"tb_points":7}';   -- set to 7, tie-break at 6-6
   final_rules text := '{"sets":1,"games":8,"win_by":2,"tiebreak":true,"tb_at":7,"tb_points":7}';   -- set to 8, tie-break at 7-7
 begin

@@ -31,9 +31,13 @@ type Mode = "choose" | "random";
 
 const STEPS = ["Category", "Teammate", "Confirm"];
 
-export function RegisterWizard({ tournamentId, categories, myGender }: {
-  tournamentId: string; categories: EligibleCategory[]; myGender: "M" | "F";
+export function RegisterWizard({ tournamentId, categories: allCats, myGender, pickleball = false, formats = {} }: {
+  tournamentId: string; categories: EligibleCategory[]; myGender: "M" | "F"; pickleball?: boolean; formats?: Record<string, string>;
 }) {
+  // pickleball leagues are squads the organiser picks: no self sign-up
+  const categories = pickleball ? allCats.filter((c) => formats[c.category_id] !== "league") : allCats;
+  /** one player per entry: singles, Americano / Mexicano, ladder */
+  const solo = (c: EligibleCategory | null) => !!c && pickleball && (c.division === "MS" || c.division === "WS" || ["americano", "mexicano", "ladder"].includes(formats[c.category_id] ?? ""));
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const [step, setStep] = useState(0);
@@ -60,7 +64,8 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
   }, [query, cat, mode, supabase]);
 
   // a man never needs to see Women's categories (and vice versa) — Mixed is for both
-  const mine = DIVISIONS.filter((d) => d === "XD" || d === "OD" || d === (myGender === "M" ? "MD" : "WD"));
+  const mine = [...DIVISIONS, ...(pickleball ? (["MS", "WS"] as Division[]) : [])]
+    .filter((d) => d === "XD" || d === "OD" || d === (myGender === "M" ? "MD" : "WD") || d === (myGender === "M" ? "MS" : "WS"));
   const byDivision = mine
     .map((d) => [d, categories.filter((c) => c.division === d)] as const)
     .filter(([, cs]) => cs.length > 0);
@@ -69,12 +74,17 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
     if (!cat) return;
     setBusy(true);
     setError(null);
-    const res = mode === "random"
+    const single = solo(cat);
+    const res = single
+      ? await supabase.rpc("register_single", { p_category: cat.category_id })
+      : mode === "random"
       ? await supabase.rpc("register_solo", { p_category: cat.category_id })
       : await supabase.rpc("register_team", { p_category: cat.category_id, p_partner: partner!.player_id });
     setBusy(false);
     if (res.error) { setError(res.error.message); return; }
-    setDone(mode === "random"
+    setDone(single
+      ? `You're entered in ${categoryLabel(cat.division, cat.level)}. If it was full you're on the waiting list; check My registrations.`
+      : mode === "random"
       ? `You're in the random-teammate pool for ${categoryLabel(cat.division, cat.level)}. The host will pair you before the event, and you'll get an email.`
       : `Request sent to ${partner!.full_name}. Your team is registered as soon as they accept, and you'll both get a confirmation email.`);
     router.refresh();
@@ -84,7 +94,7 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
     return (
       <Card className="space-y-4 p-6 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-soft text-2xl text-brand" aria-hidden>✓</div>
-        <p className="text-lg font-bold">{mode === "random" ? "You're in the pool" : "Request sent"}</p>
+        <p className="text-lg font-bold">{solo(cat) ? "You're registered" : mode === "random" ? "You're in the pool" : "Request sent"}</p>
         <p className="text-sm text-ink-2">{done}</p>
         <div className="flex justify-center gap-2">
           <Link href="/me" className="font-semibold text-brand">My registrations</Link>
@@ -97,13 +107,13 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
 
   return (
     <div className="space-y-5">
-      <ol className="flex items-center gap-2 text-xs font-semibold" aria-label="Progress">
+      <ol className="grid gap-2" style={{ gridTemplateColumns: `repeat(${STEPS.length}, minmax(0, 1fr))` }} aria-label="Progress">
         {STEPS.map((s, i) => (
-          <li key={s} className="flex items-center gap-2">
-            <span className={cx("flex h-6 w-6 items-center justify-center rounded-full",
-              i <= step ? "bg-brand text-brand-ink" : "bg-surface-2 text-ink-3")}>{i + 1}</span>
-            <span className={i === step ? "text-ink" : "text-ink-3"}>{s}</span>
-            {i < STEPS.length - 1 && <span className="mx-1 h-px w-6 bg-line" aria-hidden />}
+          <li key={s} className="space-y-2" aria-current={i === step ? "step" : undefined}>
+            <span className={cx("block h-1 rounded-full", i < step ? "bg-brand" : i === step ? "bg-ink" : "bg-line")} />
+            <span className={cx("block text-[13px] font-semibold", i <= step ? "text-ink" : "text-ink-3")}>
+              <span className="score mr-1 text-sm">{i + 1}</span>{s}
+            </span>
           </li>
         ))}
       </ol>
@@ -112,7 +122,7 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
 
       {step === 0 && (
         <div className="space-y-5">
-          <p className="text-sm text-ink-2">Categories follow your rating. You can always play up, never down.</p>
+          <p className="text-sm text-ink-2">{pickleball ? "Pickleball brackets are self-declared: pick the level you really play at." : "Categories follow your rating. You can always play up, never down."}</p>
           {byDivision.map(([d, cs]) => (
             <div key={d} className="space-y-2">
               <h2 className="text-sm font-bold uppercase tracking-wide text-ink-3">{DIVISION_LABEL[d]}</h2>
@@ -120,12 +130,13 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
                 const full = c.teams >= c.max_teams;
                 return (
                   <button key={c.category_id} type="button" disabled={!c.allowed}
-                    onClick={() => { setCat(c); setPartner(null); setQuery(""); setError(null); setStep(1); }}
+                    onClick={() => { setCat(c); setPartner(null); setQuery(""); setError(null); setStep(solo(c) ? 2 : 1); }}
                     className={cx("flex w-full items-center justify-between gap-3 rounded-2xl border p-4 text-left transition",
                       c.allowed ? "border-line bg-surface hover:border-brand" : "cursor-not-allowed border-line bg-surface-2 opacity-70")}>
                     <span className="min-w-0">
                       <span className="flex items-center gap-2 font-bold">
                         {DIVISION_LABEL[c.division]} <LevelBadge level={c.level} />
+                        {pickleball && formats[c.category_id] && ["americano", "mexicano", "ladder"].includes(formats[c.category_id]!) && <Pill>{formats[c.category_id]![0]!.toUpperCase() + formats[c.category_id]!.slice(1)}: sign up alone</Pill>}
                       </span>
                       <span className="mt-1 block text-sm text-ink-2">
                         {c.allowed ? `${c.max_teams - c.teams} of ${c.max_teams} spots left` : c.reason}
@@ -181,7 +192,7 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
                             {p.status === "registered" && <Pill tone="neutral">Registered</Pill>}
                           </span>
                           <span className="block text-xs text-ink-2">
-                            {ok ? `${p.city} · rating ${fmtRating(p.rating)}` : p.reason}
+                            {ok ? (pickleball ? p.city : `${p.city} · rating ${fmtRating(p.rating)}`) : p.reason}
                           </span>
                         </span>
                         {picked && <span className="text-brand" aria-hidden>✓</span>}
@@ -200,8 +211,7 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
 
           {mode === "random" && (
             <Notice tone="brand">
-              You join this category&apos;s random-teammate pool. When registration closes, the host pairs players of similar
-              rating, and you get an email with your partner&apos;s name.
+              You join this category&apos;s random-teammate pool. When registration closes, the host pairs players{pickleball ? "" : " of similar rating"}, and you get an email with your partner&apos;s name.
             </Notice>
           )}
 
@@ -218,18 +228,23 @@ export function RegisterWizard({ tournamentId, categories, myGender }: {
         <div className="space-y-4">
           <Card className="divide-y divide-line">
             <div className="flex justify-between p-4"><span className="text-ink-2">Category</span><span className="font-semibold">{categoryLabel(cat.division, cat.level)}</span></div>
-            <div className="flex justify-between p-4">
-              <span className="text-ink-2">Teammate</span>
-              <span className="font-semibold">{mode === "random" ? "Random (host pairs you)" : partner?.full_name}</span>
-            </div>
+            {!solo(cat) && (
+              <div className="flex justify-between p-4">
+                <span className="text-ink-2">Teammate</span>
+                <span className="font-semibold">{mode === "random" ? "Random (host pairs you)" : partner?.full_name}</span>
+              </div>
+            )}
           </Card>
-          {mode === "choose" && (
+          {solo(cat) && formats[cat.category_id] === "americano" && <p className="text-sm text-ink-2">Americano: you play with a different partner every round, and your points add up on one table.</p>}
+          {solo(cat) && formats[cat.category_id] === "mexicano" && <p className="text-sm text-ink-2">Mexicano: partners are picked from the standings each round so games stay close.</p>}
+          {solo(cat) && formats[cat.category_id] === "ladder" && <p className="text-sm text-ink-2">Ladder: you join at the bottom and challenge players above you over the coming weeks.</p>}
+          {!solo(cat) && mode === "choose" && (
             <p className="text-sm text-ink-2">{partner?.full_name} gets an email to accept. They have 48 hours. Your place is confirmed when they accept.</p>
           )}
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => setStep(1)} disabled={busy}>Back</Button>
+            <Button variant="secondary" onClick={() => setStep(solo(cat) ? 0 : 1)} disabled={busy}>Back</Button>
             <Button className="flex-1" onClick={submit} disabled={busy}>
-              {busy ? "Sending…" : mode === "random" ? "Join random pool" : "Send request"}
+              {busy ? "Sending…" : solo(cat) ? "Register" : mode === "random" ? "Join random pool" : "Send request"}
             </Button>
           </div>
         </div>

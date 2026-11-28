@@ -114,6 +114,46 @@ export function render(template: string, d: Data, site: string): Rendered {
       return mk(`Results submitted — ${d.tournament}`, "A tournament needs review", [
         `<b>${esc(d.tournament)}</b> has submitted results. Decide whether it counts toward ratings.`,
       ], { label: "Review in Admin", href: `${site}/admin/tournaments/${d.tournament_id}` });
+    case "food_invite": {
+      const dates = d.ends_on && d.ends_on !== d.starts_on ? `${fmtDate(d.starts_on)} to ${fmtDate(d.ends_on)}` : fmtDate(d.starts_on);
+      const crowd = Number(d.players) > 0 ? ` About ${esc(d.players)} players, plus their guests.` : "";
+      return mk(`${d.tournament} invites you to set up a food stall`, `You're invited to set up a food stall`, [
+        `<b>${esc(d.host)}</b> would like <b>${esc(d.place)}</b> at <b>${esc(d.tournament)}</b>, ${esc(dates)}${d.venue ? ` at ${esc(d.venue)}` : ""}.${crowd}`,
+        ...(d.note ? [`Their note: “${esc(d.note)}”`] : []),
+        "Players order from their phones, orders ring on yours, and they pay you directly by UPI or at your counter. Accept or decline within 48 hours.",
+      ], { label: "See the invite", href: `${site}/partner/invite/${d.invite_id}?code=${d.code}` });
+    }
+    case "food_invite_reply":
+      return d.accepted
+        ? mk(`${d.place} is coming to ${d.tournament}`, `${String(d.place)} accepted your invite`, [
+            `<b>${esc(d.place)}</b> will set up a food stall at <b>${esc(d.tournament)}</b>. Their menu shows to players as soon as they open for orders.`,
+          ], { label: "See food & drinks", href: `${site}/host/t/${d.tournament_id}?tab=food` })
+        : mk(`${d.place} can't make it to ${d.tournament}`, `${String(d.place)} declined your invite`, [
+            `<b>${esc(d.place)}</b> won't have a stall at <b>${esc(d.tournament)}</b>.${d.reason ? ` They said: “${esc(d.reason)}”` : ""}`,
+          ], { label: "Invite someone else", href: `${site}/host/t/${d.tournament_id}?tab=food` });
+    case "brand_invite": {
+      const dates = d.ends_on && d.ends_on !== d.starts_on ? `${fmtDate(d.starts_on)} to ${fmtDate(d.ends_on)}` : fmtDate(d.starts_on);
+      const crowd = Number(d.players) > 0 ? ` About ${esc(d.players)} players, plus their guests.` : "";
+      return mk(`${d.tournament} would like ${d.brand} as a partner`, `A partnership invite for ${String(d.brand)}`, [
+        `<b>${esc(d.host)}</b> would like <b>${esc(d.brand)}</b> as <b>${esc(d.tier)}</b> at <b>${esc(d.tournament)}</b>, ${esc(dates)}${d.venue ? ` at ${esc(d.venue)}` : ""}.${crowd}`,
+        ...(d.ask ? [`Their note: “${esc(d.ask)}”`] : []),
+        "Open the invite to say yes with your logo and what you'd like to offer, or to decline. No account needed.",
+      ], { label: "See the invite", href: `${site}/brand/invite/${d.invite_id}?code=${d.code}` });
+    }
+    case "brand_invite_reply":
+      return d.accepted
+        ? mk(`${d.brand} is partnering with ${d.tournament}`, `${String(d.brand)} said yes`, [
+            `<b>${esc(d.brand)}</b> accepted your invite for <b>${esc(d.tournament)}</b>. Their logo now shows on the event page.`,
+            ...(d.offer ? [`What they offered: “${esc(d.offer)}”`] : []),
+          ], { label: "See brands & sponsors", href: `${site}/host/t/${d.tournament_id}?tab=brands` })
+        : mk(`${d.brand} declined ${d.tournament}`, `${String(d.brand)} declined your invite`, [
+            `<b>${esc(d.brand)}</b> won't partner with <b>${esc(d.tournament)}</b> this time.${d.reason ? ` They said: “${esc(d.reason)}”` : ""}`,
+          ], { label: "Invite another brand", href: `${site}/host/t/${d.tournament_id}?tab=brands` });
+    case "ladder_challenge":
+      return mk(`${d.from_name} challenged you on the ${d.tournament} ladder`, `${String(d.from_name)} challenged you`, [
+        `<b>${esc(d.from_name)}</b> has challenged you on the <b>${esc(d.tournament)}</b> ladder.`,
+        `Reply within <b>${esc(d.days)} days</b>. If you decline or don't reply, you drop one place. Accept, play the match, and either of you can report the score.`,
+      ], { label: "Reply to the challenge", href: `${site}/tournaments/${d.tournament_id}?tab=standings` });
     default:
       throw new Error(`unknown email template: ${template}`);
   }

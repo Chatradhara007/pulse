@@ -63,7 +63,7 @@ export function WithdrawButton({ entryId, label = "Withdraw" }: { entryId: strin
 }
 
 export function ProfileForm({ initial, next, genderLocked }: {
-  initial: { full_name: string; gender: "M" | "F" | null; phone: string; city: string };
+  initial: { full_name: string; gender: "M" | "F" | null; phone: string; city: string; sports: string[] };
   next: string | null;
   genderLocked: boolean;
 }) {
@@ -75,13 +75,16 @@ export function ProfileForm({ initial, next, genderLocked }: {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!f.gender) { setErr("Please choose Men's or Women's."); return; }
+    if (!f.sports.length) { setErr("Pick at least one sport: padel, pickleball or both."); return; }
     setBusy(true);
     setErr(null);
     const { error } = await createClient().rpc("complete_profile", {
       p_full_name: f.full_name, p_gender: f.gender, p_phone: f.phone, p_city: f.city,
     });
+    if (error) { setBusy(false); setErr(error.message); return; }
+    const sp = await createClient().rpc("set_my_sports", { p_sports: f.sports });
     setBusy(false);
-    if (error) { setErr(error.message); return; }
+    if (sp.error) { setErr(sp.error.message); return; }
     router.push(safeNext(next, "/me"));
     router.refresh();
   }
@@ -106,6 +109,23 @@ export function ProfileForm({ initial, next, genderLocked }: {
           ))}
         </div>
         <p className="text-xs text-ink-3">{genderLocked ? "Only an admin can change this." : "Decides which categories you can enter. Mixed is open to both."}</p>
+      </fieldset>
+      <fieldset className="space-y-1.5">
+        <legend className="text-sm font-semibold">What do you play?</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {([["padel", "Padel"], ["pickleball", "Pickleball"]] as const).map(([k, label]) => {
+            const on = f.sports.includes(k);
+            return (
+              <button key={k} type="button" aria-pressed={on}
+                onClick={() => setF({ ...f, sports: on ? f.sports.filter((x) => x !== k) : [...f.sports, k] })}
+                className={`flex min-h-14 flex-col items-center justify-center rounded-xl border text-sm font-semibold ${
+                  on ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface"}`}>
+                {label}<span className="text-[11px] font-medium">{on ? "✓ Selected" : "Tap to add"}</span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-xs text-ink-3">Pick one or both. Pickleball results never change your padel rating.</p>
       </fieldset>
       <Field label="Phone" hint="Only you, the hosts of events you enter, and the admin can see it.">
         <input className={inputCls} required inputMode="tel" autoComplete="tel" placeholder="98765 43210"

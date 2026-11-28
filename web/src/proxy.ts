@@ -20,7 +20,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   );
-  await supabase.auth.getUser();
+  // refreshes the session cookie when needed; verifies the token locally where it can
+  await supabase.auth.getClaims();
   return response;
 }
 

@@ -4,12 +4,12 @@ import { cx, LiveBadge, Pill } from "@/components/ui";
 import { categoryLabel, fmtTime, youtubeId } from "@/lib/format";
 import { type MatchRow, RESULT_LABEL, sortSets, winner } from "@/lib/queries";
 
-function Team({ p1, p2, won, serving }: { p1: { id: string; full_name: string }; p2: { id: string; full_name: string }; won: boolean; serving: boolean }) {
+function Team({ p1, p2, won, serving }: { p1: { id: string; full_name: string }; p2: { id: string; full_name: string } | null; won: boolean; serving: boolean }) {
   return (
     <div className={cx("min-w-0 truncate text-[15px]", won ? "font-bold" : "font-medium")}>
       <Link href={`/players/${p1.id}`} className="relative z-10 hover:underline">{p1.full_name}</Link>
-      <span className="text-ink-3"> & </span>
-      <Link href={`/players/${p2.id}`} className="relative z-10 hover:underline">{p2.full_name}</Link>
+      {p2 && <><span className="text-ink-3"> & </span>
+      <Link href={`/players/${p2.id}`} className="relative z-10 hover:underline">{p2.full_name}</Link></>}
       {serving && <span className="ml-1.5 inline-block h-2 w-2 rounded-full bg-ball align-middle ring-1 ring-brand" title="serving" />}
     </div>
   );
@@ -22,7 +22,7 @@ export function MatchCard({ m, showTournament = false, highlight }: { m: MatchRo
   const cat = m.tournament_categories;
   const hasVideo = !!youtubeId(m.video_url);
   // on a player's profile, say how the match went for THEM
-  const onA = highlight ? [m.a1p.id, m.a2p.id].includes(highlight) : false;
+  const onA = highlight ? [m.a1p.id, m.a2p?.id].includes(highlight) : false;
   const result = highlight && w ? ((w === "a") === onA ? "won" : "lost") : null;
   const meta = [
     showTournament && m.tournaments?.name,

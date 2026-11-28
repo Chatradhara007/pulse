@@ -46,8 +46,8 @@ export interface MatchRow {
   group_label: string | null;
   draw_round: number | null;
   bracket_node: string | null;
-  a1p: PlayerRef; a2p: PlayerRef; b1p: PlayerRef; b2p: PlayerRef;
-  tournament_categories: { division: "MD" | "WD" | "XD" | "OD"; level: "beginner" | "medium" | "pro"; scoring: Scoring } | null;
+  a1p: PlayerRef; a2p: PlayerRef | null; b1p: PlayerRef; b2p: PlayerRef | null;   // a2p, b2p empty in singles
+  tournament_categories: { division: "MD" | "WD" | "XD" | "OD" | "MS" | "WS"; level: "beginner" | "medium" | "pro"; scoring: Scoring } | null;
   tournaments: { id: string; name: string } | null;
 }
 
@@ -92,3 +92,13 @@ export const RESULT_LABEL: Record<MatchResult, string | null> = {
   retired: "Retired",
   cancelled: "Not played",
 };
+
+type Sides = { a1p: PlayerRef; a2p: PlayerRef | null; b1p: PlayerRef; b2p: PlayerRef | null };
+/** The players on one side (one in singles, two in doubles). */
+export function sidePlayers(m: Sides, side: "a" | "b"): PlayerRef[] {
+  return (side === "a" ? [m.a1p, m.a2p] : [m.b1p, m.b2p]).filter(Boolean) as PlayerRef[];
+}
+/** "Vijay & Likhitha" (doubles) or "Vijay" (singles); `fmt` shapes each name. */
+export function sideName(m: Sides, side: "a" | "b", fmt: (n: string) => string = (n) => n): string {
+  return sidePlayers(m, side).map((p) => fmt(p.full_name)).join(" & ");
+}

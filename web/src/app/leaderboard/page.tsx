@@ -39,8 +39,8 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
       <div className="flex gap-2" role="tablist">
         {DIVISIONS.map((x) => (
           <Link key={x} href={`/leaderboard?d=${x}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={d === x}
-            className={cx("rounded-full px-4 py-2 text-sm font-semibold",
-              d === x ? "bg-brand text-brand-ink" : "border border-line bg-surface text-ink-2")}>
+            className={cx("inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold",
+              d === x ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:text-ink")}>
             {DIVISION_LABEL[x]}
           </Link>
         ))}
@@ -65,7 +65,7 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
             const provisional = Number(r.sd) > SEEDABLE_SD;
             return (
               <Link key={r.player_id} href={`/players/${r.player_id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
-                <span className="w-7 text-right text-sm font-bold text-ink-3 tabular">{q ? "" : i + 1}</span>
+                <span className={cx("score w-8 text-right text-xl font-bold", i < 3 && !q ? "text-brand" : "text-ink-3")}>{q ? "" : i + 1}</span>
                 <Avatar name={r.players.full_name} size={36} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{r.players.full_name}</span>
@@ -76,8 +76,8 @@ export default async function LeaderboardPage({ searchParams }: PageProps<"/lead
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className="block text-lg font-black tabular">{fmtRating(r.rating)}</span>
-                  <span className="block text-[11px] text-ink-3 tabular">{ratingRange(r.rating, r.sd)}</span>
+                  <span className="score block text-2xl font-bold leading-none">{fmtRating(r.rating)}</span>
+                  <span className="score block text-[13px] text-ink-3">{ratingRange(r.rating, r.sd)}</span>
                 </span>
               </Link>
             );

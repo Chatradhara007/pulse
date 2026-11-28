@@ -6,7 +6,8 @@ export type TournamentStatus = Database["public"]["Enums"]["tournament_status"];
 
 export const LEVEL_LABEL: Record<Level, string> = { beginner: "Beginner", medium: "Intermediate", pro: "Advanced" };
 export const LEVEL_ORDER: Level[] = ["pro", "medium", "beginner"];
-export const DIVISION_LABEL: Record<Division, string> = { MD: "Men's", WD: "Women's", XD: "Mixed", OD: "Open" };
+export const DIVISION_LABEL: Record<Division, string> = { MD: "Men's", WD: "Women's", XD: "Mixed", OD: "Open", MS: "Men's singles", WS: "Women's singles" };
+/** Padel divisions (pickleball adds singles: MS, WS). */
 export const DIVISIONS: Division[] = ["MD", "WD", "XD", "OD"];
 
 export const levelLabel = (l: Level | null | undefined) => (l ? LEVEL_LABEL[l] : "Unrated");
