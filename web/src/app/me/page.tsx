@@ -6,6 +6,7 @@ import { getWhoami } from "@/lib/auth";
 import {
   categoryLabel, DIVISION_LABEL, type Division, fmtDate, fmtRating, type Level, ratingRange, SEEDABLE_SD,
 } from "@/lib/format";
+import { RATINGS_PUBLIC } from "@/lib/flags";
 import { createClient } from "@/lib/supabase/server";
 import { RequestActions, WithdrawButton } from "./actions";
 
@@ -78,12 +79,12 @@ export default async function MePage() {
             {[...levelOf].map(([d, l]) => <LevelBadge key={d} level={l} prefix={DIVISION_LABEL[d]} />)}
           </div>
         </div>
-        <div className="text-right">
+        {RATINGS_PUBLIC && <div className="text-right">
           <p className="text-3xl score font-bold">{fmtRating(r?.rating)}</p>
           <p className="text-xs text-ink-3">{r ? `likely ${ratingRange(r.rating, r.sd)}` : "unrated"}</p>
-        </div>
+        </div>}
       </Card>
-      {r && Number(r.sd) > SEEDABLE_SD && (
+      {RATINGS_PUBLIC && r && Number(r.sd) > SEEDABLE_SD && (
         <Notice tone="warn">Your rating is provisional: it&apos;s based on only {r.n_matches} matches. It gets sharper the more you play, especially with different partners.</Notice>
       )}
       <div className="flex flex-wrap gap-2">

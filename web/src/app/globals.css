@@ -110,12 +110,17 @@ body {
   font-family: var(--font-body), system-ui, sans-serif;
 }
 
-/* scoreboard numerals: condensed, equal-width digits */
+/* scoreboard numerals: Oswald, equal-width digits. Oswald's bold is heavy, so
+   numbers set in .score drop one weight step to stay crisp. */
 .score {
   font-family: var(--font-score-face), var(--font-body), sans-serif;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.005em;
 }
+.score.font-bold { font-weight: 600; }
+
+/* Inter reads best slightly tightened at headline sizes */
+h1, h2 { letter-spacing: -0.015em; }
 
 /* numbers line up in score tables */
 .tabular {

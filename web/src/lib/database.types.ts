@@ -370,13 +370,13 @@ isOneToOne: false
                   ]
                 },"matches": {
                   Row: {
-                    "a1": string,"a1_side": string | null,"a2": string,"a2_side": string | null,"b1": string,"b1_side": string | null,"b2": string,"b2_side": string | null,"bracket_node": string | null,"category_id": string,"court": string,"created_at": string,"draw_id": string | null,"draw_round": number | null,"entry_a": string | null,"entry_b": string | null,"finished_at": string | null,"games_a": number,"games_b": number,"group_label": string | null,"id": string,"live_state": NonNullable<Json>,"played_on": string,"result": string,"result_note": string | null,"round_label": string,"scheduled_at": string | null,"score_updated_at": string | null,"score_updated_by": string | null,"sets": NonNullable<Json>,"stage": Database["public"]['Enums']["match_stage"],"started_at": string | null,"status": Database["public"]['Enums']["match_status"],"tournament_id": string,"updated_at": string,"version": number,"video_url": string | null,"void_reason": string | null,"winner": string | null,"match_state": Json | null,"pb_system": string | null
+                    "a1": string,"a1_side": string | null,"a2": string,"a2_side": string | null,"b1": string,"b1_side": string | null,"b2": string,"b2_side": string | null,"bracket_node": string | null,"category_id": string,"court": string,"created_at": string,"draw_id": string | null,"draw_round": number | null,"entry_a": string | null,"entry_b": string | null,"finished_at": string | null,"games_a": number,"games_b": number,"group_label": string | null,"id": string,"live_state": NonNullable<Json>,"played_on": string,"result": string,"result_note": string | null,"round_label": string,"scheduled_at": string | null,"score_updated_at": string | null,"score_updated_by": string | null,"sets": NonNullable<Json>,"stage": Database["public"]['Enums']["match_stage"],"started_at": string | null,"status": Database["public"]['Enums']["match_status"],"tournament_id": string,"updated_at": string,"version": number,"video_url": string | null,"void_reason": string | null,"winner": string | null,"match_state": Json | null,"pb_system": string | null,"video_uri": string | null,"video_offset_ms": number | null,"court_id": string | null,"point_scoring_required": boolean
                   }
                   Insert: {
-                    "a1": string,"a1_side"?: string | null,"a2": string,"a2_side"?: string | null,"b1": string,"b1_side"?: string | null,"b2": string,"b2_side"?: string | null,"bracket_node"?: string | null,"category_id": string,"court"?: string,"created_at"?: string,"draw_id"?: string | null,"draw_round"?: number | null,"entry_a"?: string | null,"entry_b"?: string | null,"finished_at"?: string | null,"games_a"?: number,"games_b"?: number,"group_label"?: string | null,"id"?: string,"live_state"?: NonNullable<Json>,"played_on": string,"result"?: string,"result_note"?: string | null,"round_label"?: string,"scheduled_at"?: string | null,"score_updated_at"?: string | null,"score_updated_by"?: string | null,"sets"?: NonNullable<Json>,"stage"?: Database["public"]['Enums']["match_stage"],"started_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"tournament_id": string,"updated_at"?: string,"version"?: number,"video_url"?: string | null,"void_reason"?: string | null,"winner"?: string | null
+                    "a1": string,"a1_side"?: string | null,"a2": string,"a2_side"?: string | null,"b1": string,"b1_side"?: string | null,"b2": string,"b2_side"?: string | null,"bracket_node"?: string | null,"category_id": string,"court"?: string,"created_at"?: string,"draw_id"?: string | null,"draw_round"?: number | null,"entry_a"?: string | null,"entry_b"?: string | null,"finished_at"?: string | null,"games_a"?: number,"games_b"?: number,"group_label"?: string | null,"id"?: string,"live_state"?: NonNullable<Json>,"played_on": string,"result"?: string,"result_note"?: string | null,"round_label"?: string,"scheduled_at"?: string | null,"score_updated_at"?: string | null,"score_updated_by"?: string | null,"sets"?: NonNullable<Json>,"stage"?: Database["public"]['Enums']["match_stage"],"started_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"tournament_id": string,"updated_at"?: string,"version"?: number,"video_url"?: string | null,"void_reason"?: string | null,"winner"?: string | null,"video_uri"?: string | null,"video_offset_ms"?: number | null,"court_id"?: string | null,"point_scoring_required"?: boolean
                   }
                   Update: {
-                    "a1"?: string,"a1_side"?: string | null,"a2"?: string,"a2_side"?: string | null,"b1"?: string,"b1_side"?: string | null,"b2"?: string,"b2_side"?: string | null,"bracket_node"?: string | null,"category_id"?: string,"court"?: string,"created_at"?: string,"draw_id"?: string | null,"draw_round"?: number | null,"entry_a"?: string | null,"entry_b"?: string | null,"finished_at"?: string | null,"games_a"?: number,"games_b"?: number,"group_label"?: string | null,"id"?: string,"live_state"?: NonNullable<Json>,"played_on"?: string,"result"?: string,"result_note"?: string | null,"round_label"?: string,"scheduled_at"?: string | null,"score_updated_at"?: string | null,"score_updated_by"?: string | null,"sets"?: NonNullable<Json>,"stage"?: Database["public"]['Enums']["match_stage"],"started_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"tournament_id"?: string,"updated_at"?: string,"version"?: number,"video_url"?: string | null,"void_reason"?: string | null,"winner"?: string | null
+                    "a1"?: string,"a1_side"?: string | null,"a2"?: string,"a2_side"?: string | null,"b1"?: string,"b1_side"?: string | null,"b2"?: string,"b2_side"?: string | null,"bracket_node"?: string | null,"category_id"?: string,"court"?: string,"created_at"?: string,"draw_id"?: string | null,"draw_round"?: number | null,"entry_a"?: string | null,"entry_b"?: string | null,"finished_at"?: string | null,"games_a"?: number,"games_b"?: number,"group_label"?: string | null,"id"?: string,"live_state"?: NonNullable<Json>,"played_on"?: string,"result"?: string,"result_note"?: string | null,"round_label"?: string,"scheduled_at"?: string | null,"score_updated_at"?: string | null,"score_updated_by"?: string | null,"sets"?: NonNullable<Json>,"stage"?: Database["public"]['Enums']["match_stage"],"started_at"?: string | null,"status"?: Database["public"]['Enums']["match_status"],"tournament_id"?: string,"updated_at"?: string,"version"?: number,"video_url"?: string | null,"void_reason"?: string | null,"winner"?: string | null,"video_uri"?: string | null,"video_offset_ms"?: number | null,"court_id"?: string | null,"point_scoring_required"?: boolean
                   }
                   Relationships: [
                     {
@@ -574,13 +574,13 @@ isOneToOne: false
                   ]
                 },"players": {
                   Row: {
-                    "aliases": (string)[],"avatar_url": string | null,"city": string,"created_at": string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id": string,"merged_into": string | null,"removed_at": string | null,"updated_at": string,"user_id": string | null,"sports": string[]
+                    "aliases": (string)[],"avatar_url": string | null,"city": string,"created_at": string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id": string,"merged_into": string | null,"removed_at": string | null,"updated_at": string,"user_id": string | null,"sports": string[],"handedness": string | null,"preferred_side": string | null,"video_consent": boolean,"guardian_consent": boolean,"consent_at": string | null,"dossier_public": boolean
                   }
                   Insert: {
-                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null,"sports"?: string[]
+                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name": string,"gender": Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null,"sports"?: string[],"handedness"?: string | null,"preferred_side"?: string | null,"video_consent"?: boolean,"guardian_consent"?: boolean,"consent_at"?: string | null,"dossier_public"?: boolean
                   }
                   Update: {
-                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name"?: string,"gender"?: Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null,"sports"?: string[]
+                    "aliases"?: (string)[],"avatar_url"?: string | null,"city"?: string,"created_at"?: string,"full_name"?: string,"gender"?: Database["public"]['Enums']["gender"],"id"?: string,"merged_into"?: string | null,"removed_at"?: string | null,"updated_at"?: string,"user_id"?: string | null,"sports"?: string[],"handedness"?: string | null,"preferred_side"?: string | null,"video_consent"?: boolean,"guardian_consent"?: boolean,"consent_at"?: string | null,"dossier_public"?: boolean
                   }
                   Relationships: [
                     {
@@ -713,13 +713,13 @@ isOneToOne: false
                   ]
                 },"tournament_courts": {
                   Row: {
-                    "id": string,"name": string,"sort": number,"stream_url": string | null,"tournament_id": string
+                    "id": string,"name": string,"sort": number,"stream_url": string | null,"tournament_id": string,"calibration": Json | null,"calibrated_at": string | null,"camera_note": string | null
                   }
                   Insert: {
-                    "id"?: string,"name": string,"sort"?: number,"stream_url"?: string | null,"tournament_id": string
+                    "id"?: string,"name": string,"sort"?: number,"stream_url"?: string | null,"tournament_id": string,"calibration"?: Json | null,"calibrated_at"?: string | null,"camera_note"?: string | null
                   }
                   Update: {
-                    "id"?: string,"name"?: string,"sort"?: number,"stream_url"?: string | null,"tournament_id"?: string
+                    "id"?: string,"name"?: string,"sort"?: number,"stream_url"?: string | null,"tournament_id"?: string,"calibration"?: Json | null,"calibrated_at"?: string | null,"camera_note"?: string | null
                   }
                   Relationships: [
                     {
@@ -751,13 +751,13 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "cancel_reason": string | null,"city": string,"created_at": string,"description": string,"ends_on": string,"host_user": string,"id": string,"name": string,"poster_url": string | null,"recognised": boolean,"recognised_at": string | null,"registration_closes_at": string | null,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"stream_url": string | null,"submitted_at": string | null,"updated_at": string,"venue": string,"sport": string,"pb_system": string | null
+                    "cancel_reason": string | null,"city": string,"created_at": string,"description": string,"ends_on": string,"host_user": string,"id": string,"name": string,"poster_url": string | null,"recognised": boolean,"recognised_at": string | null,"registration_closes_at": string | null,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"stream_url": string | null,"submitted_at": string | null,"updated_at": string,"venue": string,"sport": string,"pb_system": string | null,"is_test": boolean
                   }
                   Insert: {
-                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on": string,"host_user": string,"id"?: string,"name": string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null
+                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on": string,"host_user": string,"id"?: string,"name": string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null,"is_test"?: boolean
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on"?: string,"host_user"?: string,"id"?: string,"name"?: string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null
+                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on"?: string,"host_user"?: string,"id"?: string,"name"?: string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null,"is_test"?: boolean
                   }
                   Relationships: [
                     
@@ -887,6 +887,16 @@ isOneToOne: false
 { Args: { "p_stall": string }; Returns: undefined },
 "host_pause_food":
 { Args: { "p_tournament": string,"p_paused": boolean }; Returns: number },
+"set_my_play_profile":
+{ Args: { "p_handedness": string,"p_side": string }; Returns: undefined },
+"set_my_video_consent":
+{ Args: { "p_consent": boolean,"p_dossier_public"?: boolean,"p_guardian"?: boolean }; Returns: undefined },
+"set_tournament_test":
+{ Args: { "p_tournament": string,"p_is_test": boolean }; Returns: undefined },
+"set_match_video":
+{ Args: { "p_match": string,"p_video_uri": string,"p_court"?: string,"p_offset_ms"?: number,"p_point_scoring"?: boolean }; Returns: undefined },
+"set_court_calibration":
+{ Args: { "p_court": string,"p_calibration": Json,"p_note"?: string }; Returns: undefined },
 "set_my_sports":
 { Args: { "p_sports": string[] }; Returns: string[] },
 "create_pickleball_tournament":

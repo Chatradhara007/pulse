@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Avatar, Button, Card, cx, inputCls, LevelBadge, Notice, Pill } from "@/components/ui";
+import { RATINGS_PUBLIC } from "@/lib/flags";
 import { categoryLabel, DIVISION_LABEL, type Division, DIVISIONS, fmtRating, type Level } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 
@@ -192,7 +193,7 @@ export function RegisterWizard({ tournamentId, categories: allCats, myGender, pi
                             {p.status === "registered" && <Pill tone="neutral">Registered</Pill>}
                           </span>
                           <span className="block text-xs text-ink-2">
-                            {ok ? (pickleball ? p.city : `${p.city} · rating ${fmtRating(p.rating)}`) : p.reason}
+                            {ok ? (pickleball || !RATINGS_PUBLIC ? p.city : `${p.city} · rating ${fmtRating(p.rating)}`) : p.reason}
                           </span>
                         </span>
                         {picked && <span className="text-brand" aria-hidden>✓</span>}

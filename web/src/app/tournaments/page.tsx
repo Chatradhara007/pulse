@@ -20,7 +20,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
   const today = new Date().toISOString().slice(0, 10);
 
   const sport = sp.sport === "padel" || sp.sport === "pickleball" ? sp.sport : null;
-  let q = supabase.from("tournaments").select(TOURNAMENT_SELECT);
+  let q = supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("is_test", false);
   if (sport) q = q.eq("sport", sport);
   if (tab === "upcoming") q = q.in("status", ["open", "closed"]).gte("ends_on", today).order("starts_on");
   if (tab === "live") q = q.eq("status", "live").order("starts_on");
@@ -30,24 +30,28 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Tournaments" sub="Every event run on PULSE: upcoming, live and past."
+      <PageHeader title="Tournaments"
         action={me.is_host ? <ButtonLink href="/host/new">+ New tournament</ButtonLink> : undefined} />
-      <div className="flex flex-wrap gap-2" role="tablist">
-        {TABS.map((t) => (
-          <Link key={t.key} href={`/tournaments?tab=${t.key}${sport ? `&sport=${sport}` : ""}`} role="tab" aria-selected={tab === t.key}
-            className={cx("inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold",
-              tab === t.key ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:text-ink")}>
-            {t.label}
-          </Link>
-        ))}
-        <span className="mx-1 w-px self-stretch bg-line" aria-hidden />
-        {([[null, "All sports"], ["padel", "Padel"], ["pickleball", "Pickleball"]] as const).map(([k, label]) => (
-          <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} aria-current={sport === k ? "true" : undefined}
-            className={cx("inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold",
-              sport === k ? "border-ink bg-ink text-bg" : "border-line text-ink-2 hover:text-ink")}>
-            {label}
-          </Link>
-        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="When">
+          {TABS.map((t) => (
+            <Link key={t.key} href={`/tournaments?tab=${t.key}${sport ? `&sport=${sport}` : ""}`} role="tab" aria-selected={tab === t.key}
+              className={cx("inline-flex min-h-9 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition",
+                tab === t.key ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
+              {t.key === "live" && <span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-live" aria-hidden />}
+              {t.label}
+            </Link>
+          ))}
+        </div>
+        <div className="inline-flex rounded-xl border border-line bg-surface p-1" aria-label="Sport">
+          {([[null, "All sports"], ["padel", "Padel"], ["pickleball", "Pickleball"]] as const).map(([k, label]) => (
+            <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} aria-current={sport === k ? "true" : undefined}
+              className={cx("inline-flex min-h-9 items-center rounded-lg px-3.5 text-sm font-semibold transition",
+                sport === k ? "bg-surface-2 text-ink" : "text-ink-3 hover:text-ink")}>
+              {label}
+            </Link>
+          ))}
+        </div>
       </div>
       {rows.length ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rows.map((t) => <TournamentCard key={t.id} t={t} />)}</div>

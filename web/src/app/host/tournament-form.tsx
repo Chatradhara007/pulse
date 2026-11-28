@@ -1,117 +1,217 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button, Card, cx, Field, inputCls, Notice } from "@/components/ui";
-import { DIVISION_LABEL, type Division, DIVISIONS, type Level, LEVEL_LABEL, LEVEL_ORDER } from "@/lib/format";
 import { ScoringEditor } from "@/components/scoring-editor";
+import { categoryLabel, DIVISION_LABEL, type Division, DIVISIONS, type Level, LEVEL_LABEL, LEVEL_ORDER, plural } from "@/lib/format";
 import type { Scoring } from "@/lib/queries";
+import { scoringLabel } from "@/lib/scoring";
 import { createClient } from "@/lib/supabase/client";
 
-type CatDraft = { on: boolean; max_teams: number; entry_fee: number; scoring: Scoring };
+type Settings = { max_teams: number; entry_fee: number; scoring: Scoring };
 const key = (d: Division, l: Level) => `${d}:${l}`;
+const DEFAULTS: Settings = { max_teams: 16, entry_fee: 0, scoring: "bo3" };
 
+/**
+ * New padel tournament in three short steps: the event, which categories, and the
+ * rules. Rules are set once for every category; a category can be changed on its
+ * own under "Different rules for one category". Same create_tournament call as before.
+ */
 export function TournamentForm() {
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({ name: "", venue: "", description: "", starts_on: today, ends_on: today, closes: "" });
-  const [cats, setCats] = useState<Record<string, CatDraft>>(() => {
-    const o: Record<string, CatDraft> = {};
-    for (const d of DIVISIONS) for (const l of LEVEL_ORDER) o[key(d, l)] = { on: d === "MD", max_teams: 16, entry_fee: 0, scoring: "bo3" };
-    return o;
-  });
+  const [on, setOn] = useState<Set<string>>(() => new Set([key("MD", "medium")]));
+  const [base, setBase] = useState<Settings>(DEFAULTS);
+  const [custom, setCustom] = useState<Record<string, Partial<Settings>>>({});
+  const [showCustom, setShowCustom] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const chosen = useMemo(() => [...on].map((k) => {
+    const [division, level] = k.split(":") as [Division, Level];
+    return { k, division, level, ...base, ...custom[k] };
+  }).sort((a, b) => DIVISIONS.indexOf(a.division) - DIVISIONS.indexOf(b.division) || LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level)), [on, base, custom]);
+
+  const toggle = (k: string) => setOn((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const setOne = (k: string, patch: Partial<Settings>) => setCustom((c) => ({ ...c, [k]: { ...c[k], ...patch } }));
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    const chosen = Object.entries(cats).filter(([, c]) => c.on).map(([k, c]) => {
-      const [division, level] = k.split(":") as [Division, Level];
-      return { division, level, max_teams: c.max_teams, entry_fee: c.entry_fee, scoring: c.scoring };
-    });
-    if (!chosen.length) { setErr("Pick at least one category."); return; }
+    if (!chosen.length) { setErr("Pick at least one category in step 2."); return; }
     setBusy(true);
     setErr(null);
     const { data, error } = await createClient().rpc("create_tournament", {
       p_name: f.name, p_venue: f.venue, p_description: f.description,
       p_starts_on: f.starts_on, p_ends_on: f.ends_on < f.starts_on ? f.starts_on : f.ends_on,
       p_registration_closes_at: f.closes ? new Date(f.closes).toISOString() : (null as unknown as string),
-      p_categories: chosen,
+      p_categories: chosen.map(({ division, level, max_teams, entry_fee, scoring }) => ({ division, level, max_teams, entry_fee, scoring })),
     });
     setBusy(false);
     if (error) { setErr(error.message); return; }
     router.push(`/host/t/${data}`);
   }
 
+  const fees = [...new Set(chosen.map((c) => c.entry_fee))];
+  const summary = chosen.length
+    ? `${plural(chosen.length, "category", "categories")} · ${fees.length === 1 ? (fees[0] ? `₹${fees[0]} per team` : "free entry") : "fees vary"}`
+    : "No categories picked yet";
+
   return (
-    <form onSubmit={submit} className="space-y-6">
+    <form onSubmit={submit} className="space-y-5">
       {err && <Notice tone="danger">{err}</Notice>}
+
+      {/* 1 · event */}
       <Card className="space-y-4 p-5 md:p-6">
-        <div className="flex items-center gap-3">
-          <span className="score grid h-8 w-8 place-items-center rounded-full bg-ink text-lg font-bold text-bg">1</span>
-          <div><p className="text-[17px] font-bold">Event details</p><p className="text-sm text-ink-2">What players see on the public page.</p></div>
+        <Step n={1} title="The event" />
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label="Tournament name">
+            <input className={inputCls} required minLength={3} maxLength={100} value={f.name} placeholder="Gachibowli Monthly Open"
+              onChange={(e) => setF({ ...f, name: e.target.value })} />
+          </Field>
+          <Field label="Venue">
+            <input className={inputCls} maxLength={120} value={f.venue} placeholder="Club name, area"
+              onChange={(e) => setF({ ...f, venue: e.target.value })} />
+          </Field>
+          <Field label="Start date">
+            <input type="date" className={inputCls} required value={f.starts_on}
+              onChange={(e) => setF({ ...f, starts_on: e.target.value, ends_on: e.target.value > f.ends_on ? e.target.value : f.ends_on })} />
+          </Field>
+          <Field label="End date">
+            <input type="date" className={inputCls} required min={f.starts_on} value={f.ends_on}
+              onChange={(e) => setF({ ...f, ends_on: e.target.value })} />
+          </Field>
         </div>
-        <Field label="Name"><input className={inputCls} required minLength={3} maxLength={100} value={f.name}
-          placeholder="e.g. Gachibowli Monthly Open" onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Venue"><input className={inputCls} maxLength={120} value={f.venue}
-          placeholder="Club, area" onChange={(e) => setF({ ...f, venue: e.target.value })} /></Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Starts"><input type="date" className={inputCls} required value={f.starts_on}
-            onChange={(e) => setF({ ...f, starts_on: e.target.value, ends_on: e.target.value > f.ends_on ? e.target.value : f.ends_on })} /></Field>
-          <Field label="Ends"><input type="date" className={inputCls} required min={f.starts_on} value={f.ends_on}
-            onChange={(e) => setF({ ...f, ends_on: e.target.value })} /></Field>
-        </div>
-        <Field label="Registration closes" hint="Optional. Leave empty to close it by hand.">
-          <input type="datetime-local" className={inputCls} value={f.closes} onChange={(e) => setF({ ...f, closes: e.target.value })} />
-        </Field>
-        <Field label="Details for players" hint="Format, what's included, rules, contact.">
-          <textarea className={cx(inputCls, "min-h-28")} maxLength={4000} value={f.description}
-            onChange={(e) => setF({ ...f, description: e.target.value })} />
-        </Field>
+        {!showMore ? (
+          <button type="button" onClick={() => setShowMore(true)} className="text-sm font-semibold text-brand hover:underline">
+            + Registration deadline and details for players (optional)
+          </button>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label="Registration closes" hint="Leave empty to close it yourself.">
+              <input type="datetime-local" className={inputCls} value={f.closes} onChange={(e) => setF({ ...f, closes: e.target.value })} />
+            </Field>
+            <Field label="Details for players" hint="Format, what's included, contact.">
+              <textarea className={cx(inputCls, "min-h-24")} maxLength={4000} value={f.description}
+                onChange={(e) => setF({ ...f, description: e.target.value })} />
+            </Field>
+          </div>
+        )}
       </Card>
 
-      <Card className="space-y-5 p-5 md:p-6">
-        <div className="flex items-center gap-3">
-          <span className="score grid h-8 w-8 place-items-center rounded-full bg-ink text-lg font-bold text-bg">2</span>
-          <div><p className="text-[17px] font-bold">Categories</p><p className="text-sm text-ink-2">Turn on the ones you&apos;re running. Players only see categories their rating allows. You can change rules later.</p></div>
+      {/* 2 · categories */}
+      <Card className="space-y-4 p-5 md:p-6">
+        <Step n={2} title="Categories" sub="Tap every category you're running." />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[420px] border-separate border-spacing-1.5 text-sm">
+            <thead>
+              <tr>
+                <th className="w-24" />
+                {LEVEL_ORDER.map((l) => <th key={l} className="pb-1 text-center text-xs font-bold uppercase tracking-wide text-ink-3">{LEVEL_LABEL[l]}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {DIVISIONS.map((d) => (
+                <tr key={d}>
+                  <th className="pr-2 text-left font-semibold">{DIVISION_LABEL[d]}</th>
+                  {LEVEL_ORDER.map((l) => {
+                    const k = key(d, l), sel = on.has(k);
+                    return (
+                      <td key={l}>
+                        <button type="button" onClick={() => toggle(k)} aria-pressed={sel}
+                          aria-label={`${categoryLabel(d, l)} ${sel ? "on" : "off"}`}
+                          className={cx("flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border text-sm font-semibold transition",
+                            sel ? "border-brand bg-brand-soft text-brand" : "border-line text-ink-3 hover:border-ink-3 hover:text-ink")}>
+                          {sel ? "✓ On" : "Off"}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        {DIVISIONS.map((d) => (
-          <div key={d} className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-[0.08em] text-ink-2">{DIVISION_LABEL[d]}</p>
-            {LEVEL_ORDER.map((l) => {
-              const c = cats[key(d, l)]!;
-              const set = (patch: Partial<CatDraft>) => setCats({ ...cats, [key(d, l)]: { ...c, ...patch } });
-              return (
-                <div key={l} className={cx("flex flex-wrap items-center gap-3 rounded-xl border p-3.5 transition", c.on ? "border-brand bg-surface-2" : "border-line hover:border-ink-3")}>
-                  <label className="flex min-w-28 flex-1 items-center gap-2 font-semibold">
-                    <input type="checkbox" checked={c.on} onChange={(e) => set({ on: e.target.checked })} className="h-5 w-5 accent-[var(--brand)]" />
-                    {LEVEL_LABEL[l]}
-                  </label>
-                  {c.on && (
-                    <>
-                      <label className="flex items-center gap-1.5 text-sm">Teams
-                        <input type="number" min={2} max={256} value={c.max_teams} onChange={(e) => set({ max_teams: Number(e.target.value) })}
-                          className="score min-h-10 w-20 rounded-[10px] border border-line bg-surface px-2 text-lg" />
-                      </label>
-                      <label className="flex items-center gap-1.5 text-sm">Fee ₹
-                        <input type="number" min={0} step={100} value={c.entry_fee} onChange={(e) => set({ entry_fee: Number(e.target.value) })}
-                          className="score min-h-10 w-24 rounded-[10px] border border-line bg-surface px-2 text-lg" />
-                      </label>
-                      <div className="w-full"><ScoringEditor value={c.scoring} onChange={(v) => set({ scoring: v })} compact /></div>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
+        {chosen.length > 0 && (
+          <p className="text-sm text-ink-2">{chosen.map((c) => categoryLabel(c.division, c.level)).join(" · ")}</p>
+        )}
       </Card>
+
+      {/* 3 · rules */}
+      <Card className="space-y-4 p-5 md:p-6">
+        <Step n={3} title="Rules for every category" sub="You can change these later." />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Teams per category">
+            <input type="number" min={2} max={256} className={cx(inputCls, "score text-lg")} value={base.max_teams}
+              onChange={(e) => setBase({ ...base, max_teams: Number(e.target.value) })} />
+          </Field>
+          <Field label="Entry fee per team (₹)" hint="0 for a free event.">
+            <input type="number" min={0} step={100} className={cx(inputCls, "score text-lg")} value={base.entry_fee}
+              onChange={(e) => setBase({ ...base, entry_fee: Number(e.target.value) })} />
+          </Field>
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-sm font-semibold">Match format</p>
+          <ScoringEditor value={base.scoring} onChange={(v) => setBase({ ...base, scoring: v })} compact />
+        </div>
+
+        {chosen.length > 1 && (
+          <div className="border-t border-line pt-4">
+            <button type="button" onClick={() => setShowCustom((x) => !x)} className="text-sm font-semibold text-brand hover:underline">
+              {showCustom ? "− Hide" : "+"} Different rules for one category
+            </button>
+            {showCustom && (
+              <div className="mt-3 space-y-2">
+                {chosen.map((c) => (
+                  <details key={c.k} className="rounded-xl border border-line px-4 py-3">
+                    <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 font-semibold">
+                      {categoryLabel(c.division, c.level)}
+                      <span className="text-xs font-normal text-ink-3">
+                        {c.max_teams} teams · {c.entry_fee ? `₹${c.entry_fee}` : "free"} · {scoringLabel(c.scoring)}
+                      </span>
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Field label="Teams"><input type="number" min={2} max={256} className={inputCls} value={c.max_teams}
+                          onChange={(e) => setOne(c.k, { max_teams: Number(e.target.value) })} /></Field>
+                        <Field label="Fee (₹)"><input type="number" min={0} step={100} className={inputCls} value={c.entry_fee}
+                          onChange={(e) => setOne(c.k, { entry_fee: Number(e.target.value) })} /></Field>
+                      </div>
+                      <ScoringEditor value={c.scoring} onChange={(v) => setOne(c.k, { scoring: v })} compact />
+                      {custom[c.k] && (
+                        <button type="button" className="text-xs font-semibold text-ink-3 hover:text-ink"
+                          onClick={() => setCustom((x) => { const n = { ...x }; delete n[c.k]; return n; })}>Use the rules for every category</button>
+                      )}
+                    </div>
+                  </details>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </Card>
+
       <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4 md:bottom-4">
-        <p className="min-w-0 flex-1 text-sm text-ink-2">
-          {Object.values(cats).filter((c) => c.on).length} categor{Object.values(cats).filter((c) => c.on).length === 1 ? "y" : "ies"} on · saved as a draft only you can see
-        </p>
-        <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create tournament"}</Button>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{f.name.trim() || "New tournament"}</p>
+          <p className="text-sm text-ink-2">{summary} · saved as a private draft</p>
+        </div>
+        <Button type="submit" disabled={busy || !chosen.length}>{busy ? "Creating…" : "Create draft"}</Button>
       </div>
     </form>
+  );
+}
+
+function Step({ n, title, sub }: { n: number; title: string; sub?: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="score grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-lg font-bold text-bg">{n}</span>
+      <div>
+        <p className="text-[17px] font-bold">{title}</p>
+        {sub && <p className="text-sm text-ink-2">{sub}</p>}
+      </div>
+    </div>
   );
 }

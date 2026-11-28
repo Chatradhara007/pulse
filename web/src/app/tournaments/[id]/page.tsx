@@ -13,6 +13,7 @@ import {
   categoryLabel, DIVISION_LABEL, type Division, fmtDate, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
 } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow, type Scoring, sidePlayers } from "@/lib/queries";
+import { RATINGS_PUBLIC } from "@/lib/flags";
 import { createClient } from "@/lib/supabase/server";
 import { ExtraBrackets } from "@/app/host/t/[id]/pb-formats";
 import { LadderBoard, LeagueBoard, SocialBoard } from "@/components/pb-boards";
@@ -47,7 +48,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     .eq("id", id).maybeSingle();
   if (!t) notFound();
 
-  const [cats, entries, matches, draws, courts] = await Promise.all([
+  const [cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }] = await Promise.all([
     supabase.from("tournament_categories").select("id, division, level, max_teams, entry_fee, format, scoring, ladder_range").eq("tournament_id", id),
     supabase.from("entries")
       .select("id, category_id, status, created_at, entry_players(player_id, active, players(id, full_name))")
@@ -57,10 +58,10 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       .select("id, category_id, format, qualifiers, seeding, status, draw_entries(entry_id, seed, pair_rating, provisional, group_label), bracket_nodes(id, round, idx, label, source_a, source_b, entry_a, entry_b, match_id, winner_entry)")
       .eq("tournament_id", id).eq("status", "published"),
     supabase.from("tournament_courts").select("name, stream_url, sort").eq("tournament_id", id).order("sort"),
+    supabase.from("tournament_sponsors")
+      .select("id, brand_name, tier, logo_url, website, tagline").eq("tournament_id", id).eq("status", "accepted").order("sort"),
+    supabase.from("food_stalls").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("accepting", true),
   ]);
-  const { data: sponsorRows } = await supabase.from("tournament_sponsors")
-    .select("id, brand_name, tier, logo_url, website, tagline").eq("tournament_id", id).eq("status", "accepted").order("sort");
-  const { count: foodOpen } = await supabase.from("food_stalls").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("accepting", true);
 
   const categories = ((cats.data ?? []) as Cat[]).sort((a, b) =>
     a.division.localeCompare(b.division) || LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level));
@@ -142,7 +143,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-bold">Registration is open</p>
-            <p className="text-sm text-ink-2">Pick a category that fits your rating, then choose a partner or get a random teammate.</p>
+            <p className="text-sm text-ink-2">Pick a category, then a partner or a random teammate.</p>
           </div>
           <ButtonLink href={me.signed_in ? `/tournaments/${t.id}/register` : `/login?next=/tournaments/${t.id}/register`}>
             {me.signed_in ? "Register" : "Sign in to register"}
@@ -182,7 +183,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                   <span key={p.player_id}>
                     {i > 0 && <span className="text-ink-3"> & </span>}
                     <Link href={`/players/${p.player_id}`} className="font-medium hover:underline">{p.players.full_name}</Link>
-                    {t.sport !== "pickleball" && <span className="text-ink-3 tabular"> {fmtRating(rating.get(p.player_id) ?? null)}</span>}
+                    {RATINGS_PUBLIC && t.sport !== "pickleball" && <span className="text-ink-3 tabular"> {fmtRating(rating.get(p.player_id) ?? null)}</span>}
                   </span>
                 ))}
               </span>
@@ -220,8 +221,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                 <Pill tone={t.status === "open" ? "brand" : t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
               {t.sport === "pickleball" && <SportPill />}
               {t.sport === "pickleball" && <Pill>{systemLabel(t.pb_system as PbSystem)}</Pill>}
-              {t.recognised ? <Pill tone="brand">Counts toward ratings</Pill>
-                : t.status === "submitted" ? <Pill tone="warn">Awaiting rating review</Pill> : null}
+              {RATINGS_PUBLIC && (t.recognised ? <Pill tone="brand">Counts toward ratings</Pill>
+                : t.status === "submitted" ? <Pill tone="warn">Awaiting rating review</Pill> : null)}
               {open && t.registration_closes_at && <Pill>Closes {fmtDate(t.registration_closes_at)}</Pill>}
             </div>
             <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[38px]">{t.name}</h1>
@@ -229,7 +230,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           </div>
           <div className="flex gap-6">
             <div><div className="score text-3xl font-bold leading-none">{allEntries.filter((e) => e.status === "confirmed").length}</div><div className="text-xs text-ink-2">teams</div></div>
-            <div><div className="score text-3xl font-bold leading-none">{categories.length}</div><div className="text-xs text-ink-2">categories</div></div>
+            <div><div className="score text-3xl font-bold leading-none">{categories.length}</div><div className="text-xs text-ink-2">{categories.length === 1 ? "category" : "categories"}</div></div>
             <div><div className="score text-3xl font-bold leading-none">{ms.filter((m) => m.status === "final").length}</div><div className="text-xs text-ink-2">played</div></div>
           </div>
           {!!foodOpen && t.status !== "submitted" && t.status !== "cancelled" && (

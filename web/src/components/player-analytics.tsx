@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, cx, Pill, Section } from "@/components/ui";
+import { RATINGS_PUBLIC } from "@/lib/flags";
 import { fmtDate, fmtRating, SEEDABLE_SD } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow, type PlayerRef } from "@/lib/queries";
 import type { createClient } from "@/lib/supabase/server";
@@ -103,9 +104,10 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
     : sd! <= SEEDABLE_SD ? { label: "Seedable", tone: "brand" as const } : { label: "Provisional", tone: "warn" as const };
   const empty = !mine.length;
 
+  const ratingsOn = RATINGS_PUBLIC;
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      {ratingsOn && <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* rating card */}
         <Card className="space-y-5 p-5 md:p-6">
           <div className="flex items-start justify-between gap-3">
@@ -124,7 +126,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
           <BandScale rating={rating} sd={sd} />
           {rating == null && (
             <p className="text-sm text-ink-2">
-              {self ? "You get" : "A player gets"} a rating after {self ? "your" : "their"} first event that counts toward ratings. Playing with different partners sharpens it fastest.
+              {self ? "You get" : "A player gets"} a rating after {self ? "your" : "their"} first event that counts toward ratings.
             </p>
           )}
         </Card>
@@ -142,15 +144,16 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
             The shaded band is how sure the system is today ({sd != null ? `± ${sd.toFixed(2)}` : "no rating yet"}). It narrows as {self ? "you play" : "they play"} more opponents with more partners.
           </p>
         </Card>
-      </div>
+      </div>}
 
       {/* headline numbers */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {(!ratingsOn || rating == null) && <Tile label="Win rate" value={mine.length ? `${Math.round((wins / mine.length) * 100)}%` : "–"} note={`${wins} won · ${mine.length - wins} lost`} />}
+        <Tile label="Matches played" value={mine.length} note={`across ${events.size} event${events.size === 1 ? "" : "s"}`} />
         <Tile label="Games won" value={gamesTotal ? `${Math.round((gamesFor / gamesTotal) * 100)}%` : "–"} note={gamesTotal ? `${gamesFor} of ${gamesTotal}` : "no games yet"} />
-        <Tile label="Matches played" value={mine.length} note={`${wins} won · across ${events.size} event${events.size === 1 ? "" : "s"}`} />
-        <Tile label="Different partners" value={partners.size} note="more is better for the rating" />
-        <Tile label="Strongest pair beaten" value={best ? best.oppAvg!.toFixed(2) : "–"}
-          note={best ? `${best.m.tournaments?.name ?? "Event"}, ${fmtDate(best.m.played_on, { day: "numeric", month: "short" })}` : "a win over a rated pair shows here"} />
+        <Tile label="Different partners" value={partners.size} note={ratingsOn ? "more is better for the rating" : `${partners.size ? Math.round(mine.length / partners.size * 10) / 10 : 0} matches per partner`} />
+        {ratingsOn && rating != null && <Tile label="Strongest pair beaten" value={best ? best.oppAvg!.toFixed(2) : "–"}
+          note={best ? `${best.m.tournaments?.name ?? "Event"}, ${fmtDate(best.m.played_on, { day: "numeric", month: "short" })}` : "a win over a rated pair shows here"} />}
       </div>
 
       {/* form */}
@@ -169,7 +172,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
         {pbCount > 0 && <span className="ml-auto text-xs text-ink-3">+ {pbCount} pickleball match{pbCount === 1 ? "" : "es"} (not rated)</span>}
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <div className={cx("grid gap-4", ratingsOn && "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]")}>
         {/* results by event */}
         <Card className="overflow-hidden">
           <p className="border-b border-line px-5 py-3.5 text-[13px] font-bold uppercase tracking-[0.08em] text-ink-2">Recent results</p>
@@ -177,7 +180,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="bg-surface-2 text-left text-[11px] uppercase tracking-wide text-ink-3">
-                  <tr><th className="px-5 py-2.5 font-semibold">Event</th><th className="px-3 py-2.5 font-semibold">Partner</th><th className="px-3 py-2.5 text-right font-semibold">W–L</th><th className="px-3 py-2.5 text-right font-semibold">Games</th><th className="px-5 py-2.5 text-right font-semibold">Rating</th></tr>
+                  <tr><th className="px-5 py-2.5 font-semibold">Event</th><th className="px-3 py-2.5 font-semibold">Partner</th><th className="px-3 py-2.5 text-right font-semibold">W–L</th><th className="px-3 py-2.5 text-right font-semibold">Games</th>{ratingsOn && <th className="px-5 py-2.5 text-right font-semibold">Rating</th>}</tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {eventRows.slice(0, 12).map((e) => (
@@ -186,9 +189,9 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
                       <td className="px-3 py-3 text-ink-2">{e.partner ?? "–"}</td>
                       <td className="score px-3 py-3 text-right font-bold">{e.won}–{e.lost}</td>
                       <td className="score px-3 py-3 text-right">{e.games[0]}–{e.games[1]}</td>
-                      <td className={cx("score px-5 py-3 text-right font-bold", e.delta == null ? "text-ink-3" : e.delta >= 0 ? "text-brand" : "text-live")}>
+                      {ratingsOn && <td className={cx("score px-5 py-3 text-right font-bold", e.delta == null ? "text-ink-3" : e.delta >= 0 ? "text-brand" : "text-live")}>
                         {e.delta == null ? "–" : `${e.delta >= 0 ? "+" : ""}${e.delta.toFixed(2)}`}
-                      </td>
+                      </td>}
                     </tr>
                   ))}
                 </tbody>
@@ -202,7 +205,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
         </Card>
 
         {/* where you sit */}
-        <Card className="flex flex-col">
+        {ratingsOn && <Card className="flex flex-col">
           <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-3.5">
             <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink-2">{self ? "Where you sit" : "Where they sit"}</p>
             <p className="text-xs text-ink-3">{all.length} rated player{all.length === 1 ? "" : "s"}</p>
@@ -217,7 +220,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
               The rating is calculated from results and <b className="text-ink">cannot be edited by anyone</b>, including us. If a score was recorded wrongly, the host submits a correction and the rating recalculates itself.
             </p>
           </div>
-        </Card>
+        </Card>}
       </div>
 
       {/* partners */}
@@ -235,7 +238,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
               </div>
             ))}
           </Card>
-        ) : <Card className="px-5 py-6 text-sm text-ink-2">Partners and the win rate with each one show here. More different partners make the rating more accurate.</Card>}
+        ) : <Card className="px-5 py-6 text-sm text-ink-2">Partners and the win rate with each one show here.</Card>}
       </Section>
     </div>
   );

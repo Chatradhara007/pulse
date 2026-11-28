@@ -1,7 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { MatchCard } from "@/components/match-card";
 import { PlayerAnalytics } from "@/components/player-analytics";
-import { Avatar, Card, Empty, LevelBadge, Section } from "@/components/ui";
+import { Avatar, Card, CourtGraphic, Empty, LevelBadge, Section } from "@/components/ui";
 import { DIVISION_LABEL, type Division, type Level } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -32,11 +32,12 @@ export default async function PlayerPage({ params }: PageProps<"/players/[id]">)
 
   return (
     <div className="space-y-7">
-      <Card className="overflow-hidden">
-        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
-          <Avatar name={p.full_name} size={72} />
+      <Card className="relative overflow-hidden">
+        <CourtGraphic className="pointer-events-none absolute -right-4 -bottom-24 h-64 text-brand opacity-[0.1]" />
+        <div className="relative flex flex-col gap-4 p-5 sm:flex-row sm:items-center md:p-7">
+          <Avatar name={p.full_name} size={80} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-[26px] font-bold tracking-tight md:text-3xl">{p.full_name}</h1>
+            <h1 className="text-[28px] font-bold tracking-tight md:text-[36px]">{p.full_name}</h1>
             <p className="text-sm text-ink-2">{p.city} · {p.gender === "M" ? "Men's" : "Women's"} player</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {(levels.data ?? []).map((l) => (

@@ -59,6 +59,18 @@ export function fmtTime(d: string | null | undefined) {
   return new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: TZ });
 }
 
+/** "1 category", "4 categories". */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "Krishna Teja" → "Krishna T." — the one short form used on every surface. */
+export function shortName(name: string) {
+  const [first, ...rest] = name.trim().split(/\s+/);
+  return rest.length ? `${first} ${rest[rest.length - 1]![0]!.toUpperCase()}.` : (first ?? "");
+}
+
+/** A pair (or a single player) in short form: "Krishna T. & Saran K." */
+export const pairName = (names: string[]) => names.map(shortName).join(" & ");
+
 export const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 

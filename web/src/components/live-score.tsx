@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { cx } from "@/components/ui";
+import { shortName } from "@/lib/format";
 import type { MatchRow } from "@/lib/queries";
 
-export function shortName(name: string) {
-  const [first, ...rest] = name.split(" ");
-  return rest.length ? `${first} ${rest[rest.length - 1]![0]}.` : first!;
-}
+export { shortName };
 
 /** The live scoreboard rows: serve dot, team, set score, current game box.
  *  Used on Home ("Live now") and on the Live courts tab, so both look the same. */

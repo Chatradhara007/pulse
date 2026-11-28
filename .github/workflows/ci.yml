@@ -24,6 +24,17 @@ jobs:
       - name: TS engine matches Python, in production-sized steps
         run: node tools/parity/check.ts small medium large --chunked
 
+  contracts:
+    name: Data contracts + video settings
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "pydantic>=2.6" pyyaml pytest
+      - name: Fixtures validate, rules hold, settings are consistent
+        run: python -m pytest contracts/tests -q
+
   backend:
     name: Database tests + end-to-end
     runs-on: ubuntu-latest
@@ -52,7 +63,7 @@ jobs:
         working-directory: web
         run: |
           ANON=$(npx supabase status -o env --workdir .. | grep '^ANON_KEY=' | cut -d= -f2- | tr -d '"')
-          printf 'NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\nNEXT_PUBLIC_DEV_LOGIN=true\n' "$ANON" > .env.local
+          printf 'NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321\nNEXT_PUBLIC_SUPABASE_ANON_KEY=%s\nNEXT_PUBLIC_DEV_LOGIN=true\nNEXT_PUBLIC_SHOW_RATINGS=true\n' "$ANON" > .env.local
           npx playwright test
       - uses: actions/upload-artifact@v4
         if: failure()

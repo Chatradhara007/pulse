@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TestToggle } from "./test-toggle";
 import { notFound } from "next/navigation";
 import { NotAllowed } from "@/components/not-allowed";
 import { ButtonLink, Card, cx, LevelBadge, LiveBadge, Notice, Pill, Section, Stat } from "@/components/ui";
@@ -41,7 +42,7 @@ const TABS = [
   ["formats", "Match formats", "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4"],
   ["staff", "Courts & scorers", "M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"],
   ["food", "Food & drinks", "M5 3v8a3 3 0 0 0 3 3v7M8 3v6M11 3v8a3 3 0 0 1-3 3M17 21V3c-2 1.5-3 4-3 7v4h3"],
-  ["brands", "Brands & sponsors", "M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"],
+  ["brands", "Sponsors", "M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"],
   ["matches", "All matches", "M4 6h16M4 12h16M4 18h16"],
   ["settings", "Event settings", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"],
 ] as const;
@@ -74,7 +75,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
   if (!me.is_host) return <NotAllowed role="host" signedIn={me.signed_in} />;
   const supabase = await createClient();
   const { data: t } = await supabase.from("tournaments")
-    .select("id, name, venue, description, starts_on, ends_on, status, recognised, registration_closes_at, host_user, stream_url, cancel_reason, sport, pb_system")
+    .select("id, name, venue, description, starts_on, ends_on, status, recognised, registration_closes_at, host_user, stream_url, cancel_reason, sport, pb_system, is_test")
     .eq("id", id).maybeSingle();
   if (!t) notFound();
   const userId = await getUserId();
@@ -187,11 +188,13 @@ export default async function ManageTournament({ params, searchParams }: PagePro
             {t.status === "live" ? <LiveBadge /> : <Pill tone={t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
             {t.sport === "pickleball" && <SportPill />}
             {t.sport === "pickleball" && <Pill>{systemLabel(t.pb_system as PbSystem)}</Pill>}
+            {t.is_test && <Pill tone="warn">Test event · hidden from public</Pill>}
             {t.recognised && <Pill tone="brand">Counts toward ratings</Pill>}
             <span>{fmtDateRange(t.starts_on, t.ends_on)} · {t.venue || "Hyderabad"} · {categories.length} categor{categories.length === 1 ? "y" : "ies"}</span>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <TestToggle tournamentId={t.id} isTest={!!t.is_test} />
           <ButtonLink href={`/tournaments/${t.id}`} variant="secondary">Public page</ButtonLink>
           {t.status === "live" && <ButtonLink href={tabHref("matchday")}>Open match day</ButtonLink>}
         </div>

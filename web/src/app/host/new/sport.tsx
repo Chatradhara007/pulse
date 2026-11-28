@@ -12,8 +12,8 @@ export function SportChooser({ initial }: { initial: "padel" | "pickleball" }) {
     <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Sport">
         {([
-          ["padel", "Padel", "Doubles · sets and games · counts toward PULSE ratings once recognised"],
-          ["pickleball", "Pickleball", "Games to 11, 15 or 21 · side-out or rally scoring · its own scorer and standings"],
+          ["padel", "Padel", "Doubles, sets and games"],
+          ["pickleball", "Pickleball", "Games to 11, 15 or 21"],
         ] as const).map(([k, name, sub]) => (
           <button key={k} type="button" role="radio" aria-checked={sport === k} onClick={() => setSport(k)}
             className={cx("rounded-2xl border-2 bg-surface p-5 text-left transition",
@@ -24,7 +24,7 @@ export function SportChooser({ initial }: { initial: "padel" | "pickleball" }) {
           </button>
         ))}
       </div>
-      {sport === "padel" ? <div className="max-w-2xl"><TournamentForm /></div> : <PickleballForm />}
+      {sport === "padel" ? <div className="max-w-3xl"><TournamentForm /></div> : <PickleballForm />}
     </div>
   );
 }

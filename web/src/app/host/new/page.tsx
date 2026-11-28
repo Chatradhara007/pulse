@@ -12,7 +12,7 @@ export default async function NewTournament({ searchParams }: PageProps<"/host/n
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <PageHeader back={{ href: "/host", label: "Host" }} title="New tournament"
-        sub="It starts as a draft only you can see. Open registration when you're ready." />
+        sub="Saved as a private draft. You open registration when you're ready." />
       <SportChooser initial={sp.sport === "pickleball" ? "pickleball" : "padel"} />
     </div>
   );

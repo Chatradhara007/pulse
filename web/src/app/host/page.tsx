@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { NotAllowed } from "@/components/not-allowed";
-import { TournamentCard, type TournamentRow } from "@/components/tournament-card";
+import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/components/tournament-card";
 import { ButtonLink, Empty, LiveBadge, PageHeader, Section } from "@/components/ui";
 import { getUserId, getWhoami } from "@/lib/auth";
-import { fmtDateRange } from "@/lib/format";
+import { fmtDateRange, plural } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Host" };
@@ -14,9 +14,11 @@ export default async function HostHome() {
   const supabase = await createClient();
   const userId = await getUserId();
   const { data } = await supabase.from("tournaments")
-    .select("id, name, venue, starts_on, ends_on, status, recognised, registration_closes_at, sport, tournament_categories(id)")
+    .select(TOURNAMENT_SELECT)
     .eq("host_user", userId ?? "").order("starts_on", { ascending: false });
-  const rows = (data ?? []) as TournamentRow[];
+  const all = (data ?? []) as TournamentRow[];
+  const rows = all.filter((t) => !t.is_test);
+  const tests = all.filter((t) => t.is_test);
   const live = rows.filter((t) => t.status === "live");
   const active = rows.filter((t) => !["completed", "submitted", "cancelled", "live"].includes(t.status));
   const done = rows.filter((t) => ["completed", "submitted", "cancelled"].includes(t.status));
@@ -44,17 +46,21 @@ export default async function HostHome() {
             <div className="min-w-0 flex-[1_1_320px] space-y-2.5">
               <LiveBadge />
               <p className="text-2xl font-bold md:text-[26px]">{t.name}</p>
-              <p className="text-[15px] text-ink-2">{fmtDateRange(t.starts_on, t.ends_on)} · {t.venue || "Hyderabad"} · {t.tournament_categories?.length ?? 0} categories</p>
-              <div className="flex items-center gap-3">
-                <span className="h-1.5 max-w-sm flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand" style={{ width: `${pct}%` }} /></span>
-                <span className="score text-base text-ink-2">{p.done} of {p.total} matches</span>
-              </div>
+              <p className="text-[15px] text-ink-2">{fmtDateRange(t.starts_on, t.ends_on)} · {t.venue || "Hyderabad"} · {plural(t.tournament_categories?.length ?? 0, "category", "categories")}</p>
+              {p.total ? (
+                <div className="flex items-center gap-3">
+                  <span className="h-1.5 max-w-sm flex-1 overflow-hidden rounded-full bg-line"><span className="block h-full bg-brand" style={{ width: `${pct}%` }} /></span>
+                  <span className="score text-base text-ink-2">{p.done} of {p.total} matches</span>
+                </div>
+              ) : (
+                <p className="text-sm font-semibold text-warn">Live, but no matches yet. Publish the draw or start the first match day.</p>
+              )}
             </div>
-            <div className="grid flex-[1_1_300px] grid-cols-3 gap-3">
+            {p.total > 0 && <div className="grid flex-[1_1_300px] grid-cols-3 gap-3">
               <span className="rounded-xl bg-surface-2 p-3.5"><span className="score block text-[32px] font-bold leading-none text-live">{p.live}</span><span className="text-[13px] text-ink-2">courts live</span></span>
               <span className="rounded-xl bg-surface-2 p-3.5"><span className="score block text-[32px] font-bold leading-none">{p.total - p.done}</span><span className="text-[13px] text-ink-2">matches left</span></span>
               <span className="rounded-xl bg-surface-2 p-3.5"><span className="score block text-[32px] font-bold leading-none">{pct}%</span><span className="text-[13px] text-ink-2">complete</span></span>
-            </div>
+            </div>}
           </Link>
         );
       })}
@@ -75,6 +81,13 @@ export default async function HostHome() {
         <Section title="Past">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{done.map((t) => <ManageLink key={t.id} t={t} />)}</div>
         </Section>
+      )}
+
+      {tests.length > 0 && (
+        <details className="group rounded-2xl border border-dashed border-line p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-ink-2">Test events ({tests.length}) · hidden from the public</summary>
+          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">{tests.map((t) => <ManageLink key={t.id} t={t} />)}</div>
+        </details>
       )}
     </div>
   );

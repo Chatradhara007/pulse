@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { MatchCard } from "@/components/match-card";
 import { Card, cx, Empty, LevelBadge, LiveBadge, Pill } from "@/components/ui";
 import { LiveScoreRows, shortName } from "@/components/live-score";
-import { categoryLabel, DIVISION_LABEL, type Division, fmtTime, type Level, youtubeId } from "@/lib/format";
+import { categoryLabel, DIVISION_LABEL, type Division, fmtTime, type Level, pairName, youtubeId } from "@/lib/format";
 import { type MatchRow, RESULT_LABEL, type Scoring , sideName} from "@/lib/queries";
 import { groupTable, scoringLabel } from "@/lib/scoring";
 import { isPb } from "@/lib/pickleball";
@@ -80,7 +80,7 @@ export function TournamentLive(props: {
 
   return (
     <div className="space-y-5">
-      <div className="-mx-4 overflow-x-auto border-b border-line px-4 md:mx-0 md:px-0">
+      <div className="-mx-4 overflow-x-auto border-b border-line px-4 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
         <div className="flex w-max gap-1" role="tablist">
           {visible.map((t) => (
             <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => go(t.key)}
@@ -256,6 +256,12 @@ export function DrawSheet({ d, category: c, ms, teams, event, draft }: {
 function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring: Scoring; team: (id: string | null) => string }) {
   const labels = [...new Set(d.entries.map((e) => e.group_label).filter(Boolean) as string[])].sort();
   return (
+    <div className="space-y-3">
+    {d.format === "groups_knockout" && (
+      <p className="text-xs text-ink-3">
+        {isPb(scoring) ? "Ranked by wins, then point difference." : "Win = 2 pts."} Top {d.qualifiers} in each group (shaded) go through · ties: head-to-head, then game difference.
+      </p>
+    )}
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {labels.map((g) => {
         const es = d.entries.filter((e) => e.group_label === g);
@@ -298,17 +304,12 @@ function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring
                 })}
               </tbody>
             </table>
-            {d.format === "groups_knockout" && (
-              <p className="border-t border-line px-3 py-1.5 text-[11px] text-ink-3">
-                Win = 2 pts, loss = 0. Top {d.qualifiers} (shaded) go through. Level on points: head-to-head, then game difference.
-              </p>
-            )}
             <ul className="divide-y divide-line border-t border-line text-xs">
               {gm.sort((a, b) => (a.scheduled_at ?? "~").localeCompare(b.scheduled_at ?? "~")).map((m) => (
                 <li key={m.id}>
                   <Link href={`/matches/${m.id}`} className="flex items-center gap-2 px-3 py-2 hover:bg-surface-2">
                     <span className="w-14 shrink-0 text-ink-3">{m.status === "live" ? <span className="font-bold text-live">LIVE</span>
-                      : m.scheduled_at ? fmtTime(m.scheduled_at) : "TBC"}</span>
+                      : m.status === "final" ? "FT" : m.scheduled_at ? fmtTime(m.scheduled_at) : "TBC"}</span>
                     <span className="min-w-0 flex-1 truncate">
                       <span className={m.winner === "a" ? "font-bold" : ""}>{team(m.entry_a)}</span>
                       <span className="text-ink-3"> v </span>
@@ -325,6 +326,7 @@ function Groups({ d, ms, scoring, team }: { d: DrawData; ms: MatchRow[]; scoring
         );
       })}
     </div>
+    </div>
   );
 }
 
@@ -336,8 +338,8 @@ function sourceText(s: string | null) {
   return s.replace("seed", "Seed");
 }
 
-// "Chaitanya Joshi" & "Pavan Mehta" → "JOSHI / MEHTA", the way draw sheets print pairs.
-const surnames = (names: string[]) => names.map((n) => n.trim().split(/\s+/).pop()!).join(" / ").toUpperCase();
+// Same short pair names as the group tables: "Chaitanya J. & Pavan M."
+const surnames = (names: string[]) => pairName(names);
 const roundName = (label: string) => label.split(" · ")[0]!.replace(/ \d+$/, "");
 
 function Bracket({ d, ms, teams }: { d: DrawData; ms: MatchRow[]; teams: TeamNames }) {
@@ -362,7 +364,7 @@ function Bracket({ d, ms, teams }: { d: DrawData; ms: MatchRow[]; teams: TeamNam
           </span>
         )}
         <span title={entry ? (teams[entry] ?? []).join(" & ") : undefined}
-          className={cx("min-w-0 flex-1 truncate tracking-wide",
+          className={cx("min-w-0 flex-1 truncate",
             entry ? "font-bold" : "font-semibold text-ink-3", bye && "uppercase", lost && "font-medium text-ink-3")}>
           {entry ? surnames(teams[entry] ?? ["?"]) : bye ? "Bye" : n.round === 1 ? sourceText(source) : "TBD"}
         </span>
