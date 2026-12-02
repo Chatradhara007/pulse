@@ -45,3 +45,6 @@ vision/runs/
 vision/work/
 data/raw/
 data/proc/
+
+.vercel
+.env*

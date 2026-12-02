@@ -8,7 +8,7 @@ import {
 } from "@/lib/format";
 import { RATINGS_PUBLIC } from "@/lib/flags";
 import { createClient } from "@/lib/supabase/server";
-import { RequestActions, WithdrawButton } from "./actions";
+import { ClaimCard, RequestActions, WithdrawButton } from "./actions";
 
 export const metadata = { title: "Me" };
 
@@ -40,7 +40,7 @@ export default async function MePage() {
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  const [player, rating, levels, incoming, myEntryIds] = await Promise.all([
+  const [player, rating, levels, incoming, myEntryIds, candidates, myClaim] = await Promise.all([
     supabase.from("players").select("id, full_name, city").eq("id", me.player_id).single(),
     supabase.from("current_ratings").select("rating, sd, n_matches").eq("player_id", me.player_id).maybeSingle(),
     supabase.from("player_levels").select("division, level").eq("player_id", me.player_id),
@@ -48,7 +48,10 @@ export default async function MePage() {
       .select("id, expires_at, from_player, players!partner_requests_from_player_fkey(full_name), tournaments(name, starts_on), tournament_categories(division, level)")
       .eq("to_player", me.player_id).eq("status", "pending").gt("expires_at", new Date().toISOString()),
     supabase.from("entry_players").select("entry_id").eq("player_id", me.player_id).eq("active", true),
+    supabase.rpc("claim_candidates"),
+    supabase.rpc("my_claim"),
   ]);
+  const claim = (myClaim.data ?? [])[0] ?? null;
 
   const ids = (myEntryIds.data ?? []).map((r) => r.entry_id);
   const { data: entries } = ids.length
@@ -87,6 +90,7 @@ export default async function MePage() {
       {RATINGS_PUBLIC && r && Number(r.sd) > SEEDABLE_SD && (
         <Notice tone="warn">Your rating is provisional: it&apos;s based on only {r.n_matches} matches. It gets sharper the more you play, especially with different partners.</Notice>
       )}
+      <ClaimCard candidates={candidates.data ?? []} claim={claim} />
       <div className="flex flex-wrap gap-2">
         <ButtonLink href={`/players/${p.id}`} variant="secondary">My public profile</ButtonLink>
         <ButtonLink href="/me/profile" variant="secondary">Edit details</ButtonLink>

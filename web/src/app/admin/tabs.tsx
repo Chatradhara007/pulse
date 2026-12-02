@@ -8,6 +8,7 @@ const TABS = [
   ["/admin", "Overview"],
   ["/admin/tournaments", "Tournaments"],
   ["/admin/players", "Players"],
+  ["/admin/claims", "Claims"],
   ["/admin/hosts", "Hosts"],
   ["/admin/flags", "Sandbag flags"],
   ["/admin/settings", "Rating settings"],

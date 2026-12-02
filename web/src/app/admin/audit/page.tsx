@@ -10,7 +10,8 @@ const LABEL: Record<string, string> = {
   merge_players: "Merged players", remove_player: "Removed player", restore_player: "Restored player",
   update_player: "Edited player", set_level_floor: "Set level floor", set_rating_config: "Changed thresholds",
   queue_recompute: "Recomputed ratings", review_sandbag_flag: "Reviewed flag", submit_tournament: "Host submitted results",
-  withdraw_entry: "Host withdrew a team",
+  withdraw_entry: "Host withdrew a team", approve_claim: "Approved profile claim", reject_claim: "Declined profile claim",
+  claim_profile_by_email: "Profile linked by email", set_player_contact: "Set player contact",
 };
 
 export default async function AuditPage() {

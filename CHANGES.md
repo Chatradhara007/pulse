@@ -122,3 +122,8 @@ and Barlow Condensed). Both load through `next/font/google` in `app/layout.tsx`;
   1,000 padel matches.
 - Not yet built: the player-facing form for handedness/side/consent (RPCs exist), the
   host "Add video" button, and the job queue (M5). Those are week 2–3 tasks.
+
+## 2 Dec 2026 · claim your profile, duplicate clean-up
+- Migration `20261202000100_claim_profile.sql`: imported players can be claimed. A sign-up whose verified email matches an imported record links to it automatically; otherwise the person sees "Is this you?" on /me and an admin approves in Admin → Claims. Also fixes `merge_players` failing when both records have the same name, and adds `admin_set_player_contact`.
+- Admin → Players → a player without an account: "Link to a sign-in" (add their Gmail/phone ahead of time).
+- `supabase/imports/padel_dedupe_preview.sql` / `padel_dedupe_apply.sql`: find and merge look-alike players.

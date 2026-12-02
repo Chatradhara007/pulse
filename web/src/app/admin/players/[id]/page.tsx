@@ -4,7 +4,7 @@ import { Card, LevelBadge, Notice, PageHeader, Pill, Section } from "@/component
 import { DIVISION_LABEL, type Division, fmtRating, type Level, ratingRange } from "@/lib/format";
 import { isAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { FloorEditor, MergeForm, PlayerEditForm, ReasonButton } from "../../widgets";
+import { FloorEditor, MergeForm, PlayerContactForm, PlayerEditForm, ReasonButton } from "../../widgets";
 
 export const metadata = { title: "Player · Admin" };
 
@@ -59,6 +59,15 @@ export default async function AdminPlayer({ params }: PageProps<"/admin/players/
       </Section>
 
       <Section title="Details"><Card className="p-5"><PlayerEditForm id={p.id} name={p.full_name} gender={p.gender} city={p.city} /></Card></Section>
+
+      {!p.merged_into && !p.user_id && (
+        <Section title="Link to a sign-in">
+          <Card className="space-y-3 p-5">
+            <p className="text-sm text-ink-2">This player has no account yet. Add the Gmail they will use and, when they sign in, their account joins this profile with its matches and rating.</p>
+            <PlayerContactForm id={p.id} />
+          </Card>
+        </Section>
+      )}
 
       {!p.merged_into && (
         <Section title="Merge duplicate">

@@ -165,3 +165,29 @@ export function ScoreEditor({ matchId, sets }: { matchId: string; sets: [number,
     </form>
   );
 }
+
+/** Attach a sign-in email / phone to an imported player. When that email is later
+ *  used to sign in, the new account is linked to this player automatically. */
+export function PlayerContactForm({ id }: { id: string }) {
+  const { run, busy, error } = useRpc();
+  const [f, setF] = useState({ email: "", phone: "" });
+  const [ok, setOk] = useState(false);
+  return (
+    <form className="space-y-3" onSubmit={async (e) => {
+      e.preventDefault();
+      const reason = window.prompt("Save these contact details on this player?\n\nReason:");
+      if (reason && reason.trim().length >= 3) {
+        const r = await run("admin_set_player_contact", { p_player: id, p_email: f.email.trim() || null, p_phone: f.phone.trim() || null, p_reason: reason.trim() });
+        if (r.ok) { setOk(true); setF({ email: "", phone: "" }); }
+      }
+    }}>
+      {ok && <Notice tone="brand">Saved. If this email signs in, the account is linked to this player automatically.</Notice>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Gmail they will sign in with"><input type="email" className={inputCls} placeholder="player@gmail.com" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field label="Phone"><input className={inputCls} inputMode="tel" placeholder="98765 43210" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
+      </div>
+      {error && <p className="text-sm text-danger">{error}</p>}
+      <Button type="submit" disabled={(!f.email && !f.phone) || !!busy}>{busy ? "Saving…" : "Save contact"}</Button>
+    </form>
+  );
+}

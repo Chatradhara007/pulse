@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Field, inputCls, Notice } from "@/components/ui";
+import { Button, Card, Field, inputCls, Notice } from "@/components/ui";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/client";
 
@@ -136,5 +136,69 @@ export function ProfileForm({ initial, next, genderLocked }: {
       </Field>
       <Button type="submit" className="w-full" disabled={busy}>{busy ? "Saving…" : "Save"}</Button>
     </form>
+  );
+}
+
+type ClaimCandidate = { player_id: string; full_name: string; similarity: number; n_matches: number; events: string | null };
+type MyClaim = { id: string; status: string; target_player: string; target_name: string; decision_reason: string | null };
+
+/** "Is this you?": profiles an organiser entered before this person signed up.
+ *  Asking is free; an admin confirms, so nobody can take over someone else's results. */
+export function ClaimCard({ candidates, claim }: { candidates: ClaimCandidate[]; claim: MyClaim | null }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function ask(id: string) {
+    setBusy(id);
+    setErr(null);
+    const { error } = await createClient().rpc("request_claim", { p_player: id });
+    setBusy(null);
+    if (error) { setErr(error.message); return; }
+    router.refresh();
+  }
+  async function cancel() {
+    setBusy("cancel");
+    const { error } = await createClient().rpc("cancel_claim");
+    setBusy(null);
+    if (error) { setErr(error.message); return; }
+    router.refresh();
+  }
+
+  if (claim?.status === "pending") {
+    return (
+      <Card className="space-y-2 p-4">
+        <p className="font-bold">Waiting for an admin to confirm</p>
+        <p className="text-sm text-ink-2">You asked to claim <b>{claim.target_name}</b> ({claim.target_player}). Once confirmed, that profile&apos;s matches and rating become yours.</p>
+        {err && <p className="text-sm text-danger">{err}</p>}
+        <button type="button" className="text-sm font-semibold text-danger" onClick={cancel} disabled={!!busy}>Cancel request</button>
+      </Card>
+    );
+  }
+  if (!candidates.length) return null;
+  return (
+    <Card className="space-y-3 p-4">
+      <div>
+        <p className="font-bold">Is one of these you?</p>
+        <p className="text-sm text-ink-2">Organisers added these players before you signed up. If you played in one of those events, claim your profile so your results and rating show on your account.</p>
+      </div>
+      {claim?.status === "rejected" && (
+        <Notice tone="warn">Your last request was declined{claim.decision_reason ? `: ${claim.decision_reason}` : "."}</Notice>
+      )}
+      {err && <Notice tone="danger">{err}</Notice>}
+      <ul className="divide-y divide-line">
+        {candidates.map((c) => (
+          <li key={c.player_id} className="flex items-center gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{c.full_name}</p>
+              <p className="truncate text-xs text-ink-3">
+                {c.n_matches ? `${c.n_matches} match${c.n_matches === 1 ? "" : "es"}` : "No matches yet"}{c.events ? ` · ${c.events}` : ""}
+              </p>
+            </div>
+            <Button variant="secondary" onClick={() => ask(c.player_id)} disabled={!!busy}>{busy === c.player_id ? "…" : "This is me"}</Button>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

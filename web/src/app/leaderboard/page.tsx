@@ -151,7 +151,7 @@ async function RatingBoard({ searchParams }: PageProps<"/leaderboard">) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Leaderboard" sub={run ? `Updated ${fmtDate(run.finished_at)} · ${plural(run.n_matches, "rated match", "rated matches")}` : undefined} />
+      <PageHeader title="Leaderboard" sub={run ? `Updated ${fmtDate(run.finished_at)} · ${plural(run.n_matches ?? 0, "rated match", "rated matches")}` : undefined} />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Division">

@@ -968,6 +968,33 @@ isOneToOne: false
 "place_food_order":
 { Args: { "p_court"?: string,"p_fulfilment": string,"p_items": Json,"p_name": string,"p_note"?: string,"p_pay"?: string,"p_phone": string,"p_stall": string }; Returns: Json
                            },
+"admin_claims":
+{ Args: { "p_status"?: string }; Returns: {
+              "id": string,"status": string,"created_at": string,"note": string | null,"user_email": string | null,"user_phone": string | null,"own_player": string,"own_name": string,"target_player": string,"target_name": string,"target_matches": number,"target_events": string | null,"similarity": number,"phone_match": boolean
+            }[]
+                           },
+"admin_decide_claim":
+{ Args: { "p_approve": boolean,"p_claim": string,"p_reason": string }; Returns: undefined
+                           },
+"admin_set_player_contact":
+{ Args: { "p_email"?: string | null,"p_phone"?: string | null,"p_player": string,"p_reason": string }; Returns: undefined
+                           },
+"cancel_claim":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"claim_candidates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "player_id": string,"full_name": string,"similarity": number,"n_matches": number,"events": string | null
+            }[]
+                           },
+"my_claim":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"status": string,"target_player": string,"target_name": string,"decision_reason": string | null,"created_at": string
+            }[]
+                           },
+"request_claim":
+{ Args: { "p_note"?: string,"p_player": string }; Returns: string
+                           },
 "admin_duplicate_candidates":
 { Args: { "p_limit"?: number }; Returns: {
               "a": string,"a_name": string,"b": string,"b_name": string,"confidence": number,"why": string

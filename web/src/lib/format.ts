@@ -60,8 +60,10 @@ export function fmtTime(d: string | null | undefined) {
 }
 
 /** "1 category", "4 categories". */
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
+export const plural = (n: number | null | undefined, one: string, many = `${one}s`) => {
+  const v = n ?? 0;
+  return `${v} ${v === 1 ? one : many}`;
+};
 /** "Krishna Teja" → "Krishna T." — the one short form used on every surface. */
 export function shortName(name: string) {
   const [first, ...rest] = name.trim().split(/\s+/);
