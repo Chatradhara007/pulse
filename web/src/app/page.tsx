@@ -8,7 +8,7 @@ import { getWhoami } from "@/lib/auth";
 import { RATINGS_PUBLIC } from "@/lib/flags";
 import { fmtDateRange, fmtRating, plural, STATUS_LABEL } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow } from "@/lib/queries";
-import { RESULT_SELECT, type ResultMatch, type ResultRow, resultTable } from "@/lib/results";
+import { type ResultRow, type ResultTotals, resultTableFromTotals } from "@/lib/results";
 import { createClient } from "@/lib/supabase/server";
 
 type TopRow = { id: string; name: string; value: string; sub: string };
@@ -157,19 +157,24 @@ function TopList({ title, rows, href, rated }: { title: string; rows: TopRow[]; 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
 async function topByRating(supabase: Client): Promise<[TopRow[], TopRow[]]> {
+  // levels are rated separately: each list shows the highest level that has rated players of that gender
   const { data } = await supabase.from("current_ratings")
-    .select("player_id, rating, sd, n_matches, players!player_ratings_player_id_fkey(full_name, gender)")
-    .order("rating", { ascending: false }).limit(40);
-  type R = { player_id: string; rating: number; n_matches: number; players: { full_name: string; gender: "M" | "F" } };
+    .select("player_id, rating, sd, n_matches, entry_category, players!player_ratings_player_id_fkey(full_name, gender)")
+    .order("rating", { ascending: false }).limit(1000);
+  type R = { player_id: string; rating: number; n_matches: number; entry_category: string | null; players: { full_name: string; gender: "M" | "F" } };
   const rows = (data ?? []) as unknown as R[];
-  const map = (r: R): TopRow => ({ id: r.player_id, name: r.players.full_name, value: fmtRating(r.rating), sub: plural(r.n_matches, "match", "matches") });
-  return [rows.filter((r) => r.players?.gender === "M").slice(0, 5).map(map), rows.filter((r) => r.players?.gender === "F").slice(0, 5).map(map)];
+  const top = (g: "M" | "F") => {
+    const mine = rows.filter((r) => r.players?.gender === g);
+    const level = ["Advanced", "Intermediate", "Beginner"].find((l) => mine.some((r) => r.entry_category === l));
+    return mine.filter((r) => r.entry_category === level).slice(0, 5)
+      .map((r): TopRow => ({ id: r.player_id, name: r.players.full_name, value: fmtRating(r.rating), sub: `${level} · ${plural(r.n_matches, "match", "matches")}` }));
+  };
+  return [top("M"), top("F")];
 }
 
 async function topByResults(supabase: Client): Promise<[TopRow[], TopRow[]]> {
-  const { data } = await supabase.from("matches").select(RESULT_SELECT)
-    .eq("status", "final").eq("tournaments.sport", "padel").eq("tournaments.is_test", false).limit(5000);
-  const table = resultTable((data ?? []) as unknown as ResultMatch[]);
+  const { data } = await supabase.rpc("player_results", { p_sport: "padel" });
+  const table = resultTableFromTotals((data ?? []) as ResultTotals[]);
   const map = (r: ResultRow): TopRow => ({ id: r.id, name: r.name, value: String(r.won), sub: `${r.won}–${r.lost} · ${r.winPct}% won` });
   return [table.filter((r) => r.gender === "M").slice(0, 5).map(map), table.filter((r) => r.gender === "F").slice(0, 5).map(map)];
 }

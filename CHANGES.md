@@ -127,3 +127,24 @@ and Barlow Condensed). Both load through `next/font/google` in `app/layout.tsx`;
 - Migration `20261202000100_claim_profile.sql`: imported players can be claimed. A sign-up whose verified email matches an imported record links to it automatically; otherwise the person sees "Is this you?" on /me and an admin approves in Admin → Claims. Also fixes `merge_players` failing when both records have the same name, and adds `admin_set_player_contact`.
 - Admin → Players → a player without an account: "Link to a sign-in" (add their Gmail/phone ahead of time).
 - `supabase/imports/padel_dedupe_preview.sql` / `padel_dedupe_apply.sql`: find and merge look-alike players.
+
+## 3 Dec 2026 · badminton, level fix, leaderboard, scorer consistency
+- `20261203000100_badminton.sql`: badminton as a third sport on the rally/game engine (BWF: 3 x 21, win by 2, 30 at 29-all; game winner serves first; no timeouts). `create_badminton_tournament`.
+- `20261203000200_levels_from_entry.sql`: player levels (which decide who can enter which category) follow the level a player was rated in, not rating bands, until the level gap is set. `admin_set_levels_source('rating', reason)` switches back.
+- Leaderboard: podium, stat strip, likely-range bars, shared ranks for identical ratings, W–L and partner; removed the misleading rating-band badge.
+- Scorer screens: Finish is the primary (green) action on both; serving side highlighted the same way; same Undo control.
+
+## 3 Dec 2026 · review fixes
+- `20261203000300_review_fixes.sql`: original pickleball messages restored; email auto-link keeps the imported name as an alias and no longer blocks sign-up on a gender mismatch; an approved claim takes the owner's name (organiser's spelling kept as alias).
+- Tests: `01_registration` states it checks rating-band levels; new `21_badminton_claims_levels` (39 checks). Full suite: 626 checks, 0 failed (local Postgres 16 with Supabase stand-ins).
+- Web: home "Top men/women" use the highest level that has rated players (women had no Advanced, so the list was empty); leaderboard opens on the highest level present; profile rank counts the same level and gender; badminton leagues have no Game Breaker deciders; claim card has "None of these are me".
+
+## 3 Dec 2026 · closing the review gaps (`20261203000400_close_gaps.sql`)
+- Rating runs wait for review: Admin → Rating review shows the draft (per-level summary, biggest changes, every player) with Publish / Discard. Drafts are hidden from the public tables. Review can be switched off there.
+- A player's rated level is the highest level they played in rated events (trigger on player_ratings; the published Deccan run corrected in place).
+- Automatic move-up (never down) while levels follow the level played: 6+ rated matches, bottom of the likely range above 80% of their level and gender, level has 8+ such players. Recorded in player_promotions; rule adjustable (admin_set_promotion_rule).
+- Badminton pools rank by BWF order (bd_tiebreak; web bdTiebreak).
+- Pickleball/badminton scorer: court clash check and Change court, same as padel.
+- Leaderboard and home page use player_results() instead of reading every match; the rating board shows Men / Women (one rating per player, so Mixed/Open only repeated them).
+- "None of these are me" saved on the account (claim_dismissals).
+- Tests: new 22_close_gaps (32 checks); 01/02/21 fixtures state review off / band levels. Full suite 658 checks, 0 failed.

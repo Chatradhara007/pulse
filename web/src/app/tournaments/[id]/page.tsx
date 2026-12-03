@@ -85,7 +85,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     seeding: d.seeding as DrawData["seeding"], entries: (d.draw_entries ?? []) as DrawEntryRow[], nodes: (d.bracket_nodes ?? []) as BracketNodeRow[],
   }));
 
-  const isPbEvent = t.sport === "pickleball";
+  const isPbEvent = t.sport !== "padel";   // pickleball and badminton share the game engine
   const individualCat = (c: Cat) => isPbEvent && (c.division === "MS" || c.division === "WS" || ["americano", "mexicano", "ladder"].includes(c.format));
   const compCats = isPbEvent ? categories.filter((c) => ["americano", "mexicano", "ladder", "league"].includes(c.format)) : [];
   const nameOf = new Map(Object.entries(teamNames).map(([k, v]) => [k, v.join(" & ")]));
@@ -183,7 +183,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                   <span key={p.player_id}>
                     {i > 0 && <span className="text-ink-3"> & </span>}
                     <Link href={`/players/${p.player_id}`} className="font-medium hover:underline">{p.players.full_name}</Link>
-                    {RATINGS_PUBLIC && t.sport !== "pickleball" && <span className="text-ink-3 tabular"> {fmtRating(rating.get(p.player_id) ?? null)}</span>}
+                    {RATINGS_PUBLIC && t.sport === "padel" && <span className="text-ink-3 tabular"> {fmtRating(rating.get(p.player_id) ?? null)}</span>}
                   </span>
                 ))}
               </span>
@@ -219,7 +219,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             <div className="flex flex-wrap gap-2">
               {t.status === "live" ? <LiveBadge /> :
                 <Pill tone={t.status === "open" ? "brand" : t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
-              {t.sport === "pickleball" && <SportPill />}
+              {t.sport !== "padel" && <SportPill sport={t.sport} />}
               {t.sport === "pickleball" && <Pill>{systemLabel(t.pb_system as PbSystem)}</Pill>}
               {RATINGS_PUBLIC && (t.recognised ? <Pill tone="brand">Counts toward ratings</Pill>
                 : t.status === "submitted" ? <Pill tone="warn">Awaiting rating review</Pill> : null)}

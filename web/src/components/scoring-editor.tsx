@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { type Scoring, SCORING_LABEL } from "@/lib/queries";
 import { isPreset, type Rules, rulesOf, scoringLabel } from "@/lib/scoring";
-import { isPb, PB_PRESETS, pbJson, pbLabel, pbRules, type PbRules } from "@/lib/pickleball";
+import { isPb, pbJson, pbLabel, pbRules, type PbRules, presetsFor } from "@/lib/pickleball";
 
 const small = "min-h-10 rounded-[10px] border border-line bg-surface-2 px-2.5 py-1.5 text-sm text-ink focus:border-brand focus:outline-none";
 
@@ -19,9 +19,10 @@ export function ScoringEditor({ value, onChange, disabled, compact }: {
   return <PadelScoringEditor value={value} onChange={onChange} disabled={disabled} compact={compact} />;
 }
 
-/** Pickleball: a ready-made format, or set games, points, win-by, cap and a shorter decider. */
+/** Pickleball / badminton: a ready-made format, or set games, points, win-by, cap and a shorter decider. */
 function PbScoringEditor({ value, onChange, disabled }: { value: Scoring; onChange: (v: Scoring) => void; disabled?: boolean }) {
   const r = pbRules(value);
+  const PB_PRESETS = presetsFor(r.sport ?? "pickleball");
   const emit = (patch: Partial<PbRules>) => {
     const n = { ...r, ...patch };
     if (n.best_of === 1) n.decider_points = 0;
@@ -29,7 +30,7 @@ function PbScoringEditor({ value, onChange, disabled }: { value: Scoring; onChan
     if (n.cap && n.cap <= n.points) n.cap = n.points + 4;
     onChange(pbJson(n));
   };
-  const current = PB_PRESETS.find((p) => { const q = pbRules(p.key); return q.best_of === r.best_of && q.points === r.points && r.win_by === 2 && !r.cap && !r.decider_points; });
+  const current = PB_PRESETS.find((p) => { const q = pbRules(p.key); return q.best_of === r.best_of && q.points === r.points && r.win_by === 2 && r.cap === q.cap && !r.decider_points; });
   const chip = (on: boolean) => `min-h-10 rounded-[10px] border px-3 text-sm font-semibold ${on ? "border-ink bg-ink text-bg" : "border-line"}`;
   return (
     <div className="space-y-3">

@@ -4,7 +4,7 @@
  * The database is the authority; this copy only lets screens recompute group
  * tables instantly from pushed scores without asking the server.
  */
-import { isPb, pbGameComplete, pbLabel, pbRules, pbTiebreak, type PbMatch } from "@/lib/pickleball";
+import { bdTiebreak, isPb, pbGameComplete, pbLabel, pbRules, pbTiebreak, type PbMatch } from "@/lib/pickleball";
 import { type MatchRow, SCORING_LABEL, type Scoring } from "@/lib/queries";
 
 /** Full scoring rules of a category (mirrors scoring_rules() in the database). */
@@ -146,7 +146,7 @@ export function groupTable(entries: { entryId: string; seed: number }[], matches
   return rows;
 }
 
-/** Pickleball pool table (rulebook §7): wins, then head-to-head when exactly two are
+/** Pickleball pool table (rulebook §7; badminton uses BWF order, see bdTiebreak): wins, then head-to-head when exactly two are
  *  level, point difference among the tied teams, pool difference, fewest conceded.
  *  setsFor/Against hold GAMES won/lost; gamesFor/Against hold POINTS. Walkovers and
  *  retirements count as wins but never as points. Same as pb_group_standings. */
@@ -170,9 +170,10 @@ export function pbGroupTable(entries: { entryId: string; seed: number }[], match
     if (m.winner) ms.push({ a: m.entry_a, b: m.entry_b, w: m.winner, pa: m.games_a, pb: m.games_b, counts });
   }
   const rows = [...t.values()];
-  const teams = rows.map((r) => ({ id: r.entryId, pf: r.gamesFor, pa: r.gamesAgainst, seed: r.seed }));
+  const teams = rows.map((r) => ({ id: r.entryId, pf: r.gamesFor, pa: r.gamesAgainst, seed: r.seed, gf: r.setsFor, ga: r.setsAgainst }));
   const wins = [...new Set(rows.map((r) => r.won))].sort((x, y) => y - x);
-  const order = wins.flatMap((w) => pbTiebreak(rows.filter((r) => r.won === w).sort((x, y) => x.seed - y.seed).map((r) => r.entryId), teams, ms));
+  const tiebreak = pbRules(scoring).sport === "badminton" ? bdTiebreak : pbTiebreak;   // BWF ranks game difference first
+  const order = wins.flatMap((w) => tiebreak(rows.filter((r) => r.won === w).sort((x, y) => x.seed - y.seed).map((r) => r.entryId), teams, ms));
   const out = order.map((id) => t.get(id)!);
   out.forEach((r, i) => (r.rank = i + 1));
   return out;

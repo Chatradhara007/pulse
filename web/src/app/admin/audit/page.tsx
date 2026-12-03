@@ -11,7 +11,8 @@ const LABEL: Record<string, string> = {
   update_player: "Edited player", set_level_floor: "Set level floor", set_rating_config: "Changed thresholds",
   queue_recompute: "Recomputed ratings", review_sandbag_flag: "Reviewed flag", submit_tournament: "Host submitted results",
   withdraw_entry: "Host withdrew a team", approve_claim: "Approved profile claim", reject_claim: "Declined profile claim",
-  claim_profile_by_email: "Profile linked by email", set_player_contact: "Set player contact",
+  claim_profile_by_email: "Profile linked by email", set_player_contact: "Set player contact", publish_rating_run: "Published ratings", discard_rating_run: "Discarded a rating run",
+  set_rating_review: "Changed rating review", set_levels_source: "Changed where levels come from", set_promotion_rule: "Changed the move-up rule",
 };
 
 export default async function AuditPage() {

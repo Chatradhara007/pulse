@@ -27,7 +27,7 @@ export default async function RegisterPage({ params }: PageProps<"/tournaments/[
     <div className="mx-auto max-w-xl space-y-6">
       <PageHeader back={{ href: `/tournaments/${id}`, label: t.name }} title="Register"
         sub={`${t.name} · ${fmtDateRange(t.starts_on, t.ends_on)}`} />
-      <RegisterWizard tournamentId={id} categories={(cats ?? []) as EligibleCategory[]} myGender={player?.gender ?? "M"} pickleball={t.sport === "pickleball"} formats={formats} />
+      <RegisterWizard tournamentId={id} categories={(cats ?? []) as EligibleCategory[]} myGender={player?.gender ?? "M"} pickleball={t.sport !== "padel"} formats={formats} />
     </div>
   );
 }

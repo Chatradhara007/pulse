@@ -2,22 +2,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, cx, Pill, Section } from "@/components/ui";
 import { RATINGS_PUBLIC } from "@/lib/flags";
+import { isPb } from "@/lib/pickleball";
 import { fmtDate, fmtRating, SEEDABLE_SD } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow, type PlayerRef } from "@/lib/queries";
 import type { createClient } from "@/lib/supabase/server";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-/** Band edges on the 1–10 scale (rating_config: Intermediate from 4, Advanced from 6). */
-const BANDS = [
-  { name: "Beginner", from: 1, to: 4 },
-  { name: "Intermediate", from: 4, to: 6 },
-  { name: "Advanced", from: 6, to: 8 },
-  { name: "Elite", from: 8, to: 10 },
-] as const;
-const bandOf = (r: number) => BANDS.find((b) => r < b.to)?.name ?? "Elite";
 
-const isPickleball = (m: MatchRow) => (m.scoring ?? m.tournament_categories?.scoring ?? "").includes("pickleball");
+const isPickleball = (m: MatchRow) => isPb(m.scoring ?? m.tournament_categories?.scoring ?? "");   // pickleball or badminton
 
 interface EventRow { id: string; name: string; day: string; partner: string | null; won: number; lost: number; games: [number, number]; delta: number | null }
 
@@ -30,8 +23,8 @@ interface EventRow { id: string; name: string; day: string; partner: string | nu
 export async function PlayerAnalytics({ supabase, playerId, self = false }: { supabase: Client; playerId: string; self?: boolean }) {
   const { data: run } = await supabase.from("current_run_id").select("run_id").maybeSingle();
   const [ratingRes, allRes, histRes, matchRes] = await Promise.all([
-    supabase.from("current_ratings").select("rating, sd, n_matches, n_partners, seedable").eq("player_id", playerId).maybeSingle(),
-    supabase.from("current_ratings").select("player_id, rating").limit(5000),
+    supabase.from("current_ratings").select("rating, sd, n_matches, n_partners, seedable, entry_category").eq("player_id", playerId).maybeSingle(),
+    supabase.from("current_ratings").select("player_id, rating, entry_category, players!player_ratings_player_id_fkey(gender)").limit(5000),
     run?.run_id
       ? supabase.from("rating_history").select("day, rating").eq("run_id", run.run_id).eq("player_id", playerId).order("day")
       : Promise.resolve({ data: [] as { day: string; rating: number }[] }),
@@ -43,7 +36,15 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
   const r = ratingRes.data;
   const rating = r ? Number(r.rating) : null;
   const sd = r ? Number(r.sd) : null;
-  const all = ((allRes.data ?? []) as { player_id: string; rating: number }[]).map((x) => ({ id: x.player_id, rating: Number(x.rating) }));
+  // Levels were rated in separate draws, so a rating only compares with players of the
+  // SAME level. Rank, percentile and "strongest pair beaten" use that level alone.
+  const level = r?.entry_category ?? null;
+  type AllRow = { player_id: string; rating: number; entry_category: string | null; players: { gender: string } | null };
+  const allRows = (allRes.data ?? []) as unknown as AllRow[];
+  const myGender = allRows.find((x) => x.player_id === playerId)?.players?.gender ?? null;
+  const all = allRows
+    .filter((x) => level != null && x.entry_category === level && x.players?.gender === myGender)
+    .map((x) => ({ id: x.player_id, rating: Number(x.rating) }));
   const ratingOf = new Map(all.map((x) => [x.id, x.rating]));
   const history = ((histRes.data ?? []) as { day: string; rating: number }[]).map((h) => ({ day: h.day, rating: Number(h.rating) }));
   const ms = ((matchRes.data ?? []) as unknown as MatchRow[]).filter((m) => m.result !== "cancelled");
@@ -111,7 +112,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
         {/* rating card */}
         <Card className="space-y-5 p-5 md:p-6">
           <div className="flex items-start justify-between gap-3">
-            <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink-2">PULSE rating</p>
+            <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink-2">PULSE rating{level ? ` · ${level}` : ""}</p>
             <Pill tone={status.tone}>{status.label}</Pill>
           </div>
           <div className="flex items-baseline gap-3">
@@ -119,11 +120,11 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
             {sd != null && <span className="score text-2xl text-ink-3">± {sd.toFixed(2)}</span>}
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <Mini label="Rank" value={rating != null ? <>{rank}<span className="text-sm text-ink-3"> of {all.length}</span></> : "–"} />
-            <Mini label="Band" value={rating != null ? bandOf(rating) : "–"} />
+            <Mini label={level ? `Rank in ${level}` : "Rank"} value={rating != null ? <>{rank}<span className="text-sm text-ink-3"> of {all.length}</span></> : "–"} />
+            <Mini label="Level" value={level ?? "–"} />
             <Mini label="Last 30 days" value={change30 == null ? "–" : <span className={change30 > 0 ? "text-brand" : change30 < 0 ? "text-live" : ""}>{change30 > 0 ? "+" : ""}{change30.toFixed(2)}</span>} />
           </div>
-          <BandScale rating={rating} sd={sd} />
+          {rating != null && <p className="text-xs text-ink-3">This rating compares {self ? "you" : "this player"} with other {level ?? "same-level"} players. Ratings are not comparable between levels.</p>}
           {rating == null && (
             <p className="text-sm text-ink-2">
               {self ? "You get" : "A player gets"} a rating after {self ? "your" : "their"} first event that counts toward ratings.
@@ -169,7 +170,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
             ))}
           </div>
         ) : <p className="text-sm text-ink-3">Last 10 results appear here, newest first.</p>}
-        {pbCount > 0 && <span className="ml-auto text-xs text-ink-3">+ {pbCount} pickleball match{pbCount === 1 ? "" : "es"} (not rated)</span>}
+        {pbCount > 0 && <span className="ml-auto text-xs text-ink-3">+ {pbCount} pickleball/badminton match{pbCount === 1 ? "" : "es"} (not rated)</span>}
       </Card>
 
       <div className={cx("grid gap-4", ratingsOn && "lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]")}>
@@ -208,13 +209,13 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
         {ratingsOn && <Card className="flex flex-col">
           <div className="flex items-baseline justify-between gap-3 border-b border-line px-5 py-3.5">
             <p className="text-[13px] font-bold uppercase tracking-[0.08em] text-ink-2">{self ? "Where you sit" : "Where they sit"}</p>
-            <p className="text-xs text-ink-3">{all.length} rated player{all.length === 1 ? "" : "s"}</p>
+            <p className="text-xs text-ink-3">{all.length} rated {level ?? ""} player{all.length === 1 ? "" : "s"}</p>
           </div>
           <div className="space-y-4 p-5">
             <Distribution ratings={all.map((x) => x.rating)} me={rating} />
             <p className="text-sm text-ink-2">
-              {rating == null ? "Once rated, this shows where the rating falls among every rated player in Telangana."
-                : <>In the <b className="text-ink">{bandOf(rating)}</b> band{ahead != null && <>, ahead of about <b className="text-ink">{ahead}%</b> of rated players</>}.</>}
+              {rating == null ? "Once rated, this shows where the rating falls among rated players of the same level."
+                : <>{ahead != null ? <>Ahead of about <b className="text-ink">{ahead}%</b> of rated {level} players.</> : <>The only rated {level} player so far.</>}</>}
             </p>
             <p className="rounded-xl border border-dashed border-line px-4 py-3 text-xs text-ink-2">
               The rating is calculated from results and <b className="text-ink">cannot be edited by anyone</b>, including us. If a score was recorded wrongly, the host submits a correction and the rating recalculates itself.
@@ -263,28 +264,6 @@ function Tile({ label, value, note }: { label: string; value: ReactNode; note: s
   );
 }
 
-function BandScale({ rating, sd }: { rating: number | null; sd: number | null }) {
-  const pos = (v: number) => `${Math.min(100, Math.max(0, ((v - 1) / 9) * 100))}%`;
-  return (
-    <div className="space-y-1.5">
-      <div className="grid text-[10px] font-bold uppercase tracking-wide text-ink-3" style={{ gridTemplateColumns: BANDS.map((b) => `${b.to - b.from}fr`).join(" ") }}>
-        {BANDS.map((b) => <span key={b.name} className={cx("text-center", rating != null && bandOf(rating) === b.name && "text-ink")}>{b.name}</span>)}
-      </div>
-      <div className="relative h-2.5" role="img" aria-label={rating == null ? "Not rated yet" : `Rating ${rating.toFixed(2)} on a 1 to 10 scale`}>
-        <div className="absolute inset-0 grid gap-0.5" style={{ gridTemplateColumns: BANDS.map((b) => `${b.to - b.from}fr`).join(" ") }}>
-          {BANDS.map((b) => <span key={b.name} className="rounded-sm bg-surface-2" />)}
-        </div>
-        {rating != null && sd != null && <>
-          <span className="absolute inset-y-0 rounded-sm bg-brand/35" style={{ left: pos(rating - sd), width: `calc(${pos(rating + sd)} - ${pos(rating - sd)})` }} />
-          <span className="absolute -top-1 h-[18px] w-1 -translate-x-1/2 rounded bg-brand" style={{ left: pos(rating) }} />
-        </>}
-      </div>
-      <div className="score relative h-4 text-[11px] text-ink-3">
-        {[1, 4, 6, 8, 10].map((v) => <span key={v} className="absolute -translate-x-1/2" style={{ left: pos(v) }}>{v.toFixed(1)}</span>)}
-      </div>
-    </div>
-  );
-}
 
 /** Rating per event day, with today's uncertainty as a band around the line. */
 function HistoryChart({ points, sd }: { points: { day: string; rating: number }[]; sd: number | null }) {

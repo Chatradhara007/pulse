@@ -138,7 +138,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
   const drawList = (draws.data ?? []) as unknown as DrawRow[];
   const teamNames: TeamNames = Object.fromEntries(all.map((e) => [e.id, e.entry_players.filter((p) => p.active).map((p) => p.players.full_name)]));
   const event = { name: t.name, dates: fmtDateRange(t.starts_on, t.ends_on), venue: t.venue ?? "" };
-  const isPbEvent = t.sport === "pickleball";
+  const isPbEvent = t.sport !== "padel";   // pickleball and badminton share the game engine
   const individualCat = (c: Cat) => isPbEvent && (c.division === "MS" || c.division === "WS" || ["americano", "mexicano", "ladder"].includes(c.format));
   const pb = isPbEvent && (tab === "draw" || tab === "overview")
     ? await loadPbFormats(supabase, categories, drawList.map((d) => d.id), ms, nameOf)
@@ -156,7 +156,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
   const clashCourts = [...new Set(liveNow.map((m) => m.court).filter((c) => c && liveNow.filter((x) => x.court === c).length > 1))];
   const waitlisted = all.filter((e) => e.status === "waitlisted").length;
   const soloPool = all.filter((e) => e.status === "solo_pool").length;
-  const noDraw = categories.filter((c) => !(t.sport === "pickleball" && ["americano", "mexicano", "ladder", "league"].includes(c.format))
+  const noDraw = categories.filter((c) => !(isPbEvent && ["americano", "mexicano", "ladder", "league"].includes(c.format))
     && !drawList.some((d) => d.category_id === c.id && d.status === "published"));
   const tabHref = (k: string) => `/host/t/${t.id}?tab=${k}`;
   const alerts: { title: string; body: string; href: string; cta: string; tone: "live" | "warn" | "info" }[] = [];
@@ -186,7 +186,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
           <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">{t.name}</h1>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-ink-2">
             {t.status === "live" ? <LiveBadge /> : <Pill tone={t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
-            {t.sport === "pickleball" && <SportPill />}
+            {t.sport !== "padel" && <SportPill sport={t.sport} />}
             {t.sport === "pickleball" && <Pill>{systemLabel(t.pb_system as PbSystem)}</Pill>}
             {t.is_test && <Pill tone="warn">Test event · hidden from public</Pill>}
             {t.recognised && <Pill tone="brand">Counts toward ratings</Pill>}
@@ -369,7 +369,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
                     return (
                       <span key={p.player_id} className="mr-3 inline-block">
                         <Link href={`/players/${p.player_id}`} className="font-semibold hover:underline">{p.players.full_name}</Link>
-                        {t.sport !== "pickleball" && <span className="text-ink-3 tabular"> {fmtRating(rating.get(p.player_id) ?? null)}</span>}
+                        {t.sport === "padel" && <span className="text-ink-3 tabular"> {fmtRating(rating.get(p.player_id) ?? null)}</span>}
                         {ct?.phone && <a href={`tel:${ct.phone}`} className="ml-1.5 text-brand">{ct.phone}</a>}
                       </span>
                     );

@@ -31,6 +31,9 @@ insert into public.players (id, user_id, full_name, gender) values
 insert into public.player_contacts (player_id, email, phone)
 select id, lower(replace(id, 'T_', '')) || '@pgtap.test', '9000000000' from public.players where id like 'T\_%';
 
+-- these tests check levels from rating bands (20261203000200 defaults to the level played)
+update public.rating_settings set levels_from = 'rating';
+update public.rating_settings set review_runs = false;   -- publish straight away (review is tested in 22)
 -- a published rating run: M1 pro, M2 medium, M3/M5 beginner, W1 medium; M4/W2 unrated
 insert into public.rating_runs (status) values ('running');
 insert into public.player_ratings (run_id, player_id, rating, sd, seedable, n_matches, n_partners, entry_category)

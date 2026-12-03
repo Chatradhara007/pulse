@@ -28,7 +28,7 @@ export function LiveScoreRows({ m }: { m: MatchRow }) {
     <div className="space-y-2">
       {pts && <p className="text-right text-[10px] font-semibold uppercase tracking-wide text-ink-3">Set score · Current game</p>}
       {!pts && (m.live_state as { pb?: boolean } | null)?.pb && (
-        <p className="text-right text-[10px] font-semibold uppercase tracking-wide text-ink-3">Pickleball · game {sets.length} (points)</p>
+        <p className="text-right text-[10px] font-semibold uppercase tracking-wide text-ink-3">Game {sets.length} (points)</p>
       )}
       {row(0, shortName(m.a1p.full_name), m.a2p ? shortName(m.a2p.full_name) : null)}
       {row(1, shortName(m.b1p.full_name), m.b2p ? shortName(m.b2p.full_name) : null)}

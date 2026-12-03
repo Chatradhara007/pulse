@@ -291,7 +291,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
           {!live ? (
             clash ? null : <Button className="min-h-16 w-full text-lg" onClick={() => tap({ type: "start" })}>Start match{server.court ? ` on ${server.court}` : ""}</Button>
           ) : decided ? (
-            <Button variant="danger" className="min-h-16 w-full text-lg"
+            <Button className="min-h-16 w-full text-lg"
               onClick={() => void direct({ type: "finish" }, "Finish this match with the current score?")}>Match over · Finish</Button>
           ) : (
             <div className="grid grid-cols-2 gap-3">
@@ -300,10 +300,14 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
                 return (
                   <button key={side} type="button" onClick={() => tap(pointOp(scoring, view.sets, view.pts, sd))}
                     aria-label={`Point to ${teams[side]}`}
-                    className="relative min-h-48 rounded-3xl border border-line bg-surface-2 px-3 text-ink transition active:scale-[0.97] active:border-brand">
+                    className={cx("relative min-h-48 rounded-3xl border-2 px-3 text-ink transition active:scale-[0.97] active:border-brand",
+                      view.serving === sd ? "border-brand/70 bg-brand-soft" : "border-line bg-surface-2")}>
                     <span className="block text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">Point</span>
                     <span className="score mt-1 block text-7xl font-bold leading-none text-brand">{side ? pb : pa}</span>
                     <span className="mt-3 block truncate text-[15px] font-semibold">{short(teams[side])}</span>
+                    <span className={cx("mt-1 block text-[11px] font-bold uppercase tracking-[0.06em]", view.serving === sd ? "text-brand" : "text-ink-3")}>
+                      {view.serving === sd ? "Serving" : view.serving ? "Receiving" : "Tap if they won the point"}
+                    </span>
                     {view.serving === sd && <span aria-label="serving" className="absolute right-3 top-3 h-4 w-4 rounded-full bg-ball" />}
                   </button>
                 );
@@ -342,6 +346,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
                   <button type="button" className="font-semibold text-ink-2" onClick={() => void result("cancelled")}>Not played</button>
                 </div>
               )}
+              <p className="text-center text-xs text-ink-3">No-show after the 10-minute grace period: record a walkover, not 6-0 6-0.</p>
             </Card>
           )}
         </>
@@ -358,8 +363,9 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
   );
 }
 
-/** "Which court is this match on?" Courts with another live match can't be picked. */
-function CourtPicker({ current, courts, otherLive, clash, live, moving, onPick, onCancel }: {
+/** "Which court is this match on?" Courts with another live match can't be picked.
+ *  Shared with the pickleball/badminton scorer (pb-console.tsx). */
+export function CourtPicker({ current, courts, otherLive, clash, live, moving, onPick, onCancel }: {
   current: string; courts: string[]; otherLive: { id: string; court: string; who: string }[];
   clash?: { court: string; who: string }; live: boolean; moving: boolean;
   onPick: (court: string) => void; onCancel?: () => void;

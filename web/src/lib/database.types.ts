@@ -503,6 +503,37 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"rating_settings": {
+                  Row: {
+                    "id": boolean,"levels_from": string,"updated_at": string,"review_runs": boolean,"promote_min_matches": number,"promote_percentile": number,"promote_min_group": number
+                  }
+                  Insert: {
+                    "id"?: boolean,"levels_from"?: string,"updated_at"?: string,"review_runs"?: boolean,"promote_min_matches"?: number,"promote_percentile"?: number,"promote_min_group"?: number
+                  }
+                  Update: {
+                    "id"?: boolean,"levels_from"?: string,"updated_at"?: string,"review_runs"?: boolean,"promote_min_matches"?: number,"promote_percentile"?: number,"promote_min_group"?: number
+                  }
+                  Relationships: [
+                  ]
+                },"player_promotions": {
+                  Row: {
+                    "player_id": string,"level": Database["public"]['Enums']["level"],"from_level": Database["public"]['Enums']["level"],"run_id": number | null,"promoted_at": string
+                  }
+                  Insert: {
+                    "player_id": string,"level": Database["public"]['Enums']["level"],"from_level": Database["public"]['Enums']["level"],"run_id"?: number | null,"promoted_at"?: string
+                  }
+                  Update: {
+                    "player_id"?: string,"level"?: Database["public"]['Enums']["level"],"from_level"?: Database["public"]['Enums']["level"],"run_id"?: number | null,"promoted_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "player_promotions_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: true
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"player_level_floors": {
                   Row: {
                     "division": Database["public"]['Enums']["division"],"floor": Database["public"]['Enums']["level"],"player_id": string,"reason": string,"set_at": string,"set_by": string | null
@@ -631,13 +662,13 @@ isOneToOne: false
                   ]
                 },"rating_runs": {
                   Row: {
-                    "components": number | null,"engine_version": string | null,"error": string | null,"failures": number,"finished_at": string | null,"gamma": number,"heartbeat_at": string | null,"id": number,"lease_until": string | null,"match_signature": string | null,"n_matches": number | null,"n_players": number | null,"optimiser": Json | null,"phase": string,"published": boolean,"queued_at": string,"reason": string,"requested_by": string | null,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"steps": number,"tau": number
+                    "components": number | null,"engine_version": string | null,"error": string | null,"failures": number,"finished_at": string | null,"gamma": number,"heartbeat_at": string | null,"id": number,"lease_until": string | null,"match_signature": string | null,"n_matches": number | null,"n_players": number | null,"optimiser": Json | null,"phase": string,"published": boolean,"queued_at": string,"reason": string,"requested_by": string | null,"started_at": string | null,"status": Database["public"]['Enums']["run_status"],"steps": number,"tau": number,"reviewed_by": string | null,"reviewed_at": string | null,"review_note": string | null
                   }
                   Insert: {
-                    "components"?: number | null,"engine_version"?: string | null,"error"?: string | null,"failures"?: number,"finished_at"?: string | null,"gamma"?: number,"heartbeat_at"?: string | null,"id"?: never,"lease_until"?: string | null,"match_signature"?: string | null,"n_matches"?: number | null,"n_players"?: number | null,"optimiser"?: Json | null,"phase"?: string,"published"?: boolean,"queued_at"?: string,"reason"?: string,"requested_by"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"steps"?: number,"tau"?: number
+                    "components"?: number | null,"engine_version"?: string | null,"error"?: string | null,"failures"?: number,"finished_at"?: string | null,"gamma"?: number,"heartbeat_at"?: string | null,"id"?: never,"lease_until"?: string | null,"match_signature"?: string | null,"n_matches"?: number | null,"n_players"?: number | null,"optimiser"?: Json | null,"phase"?: string,"published"?: boolean,"queued_at"?: string,"reason"?: string,"requested_by"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"steps"?: number,"tau"?: number,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"review_note"?: string | null
                   }
                   Update: {
-                    "components"?: number | null,"engine_version"?: string | null,"error"?: string | null,"failures"?: number,"finished_at"?: string | null,"gamma"?: number,"heartbeat_at"?: string | null,"id"?: never,"lease_until"?: string | null,"match_signature"?: string | null,"n_matches"?: number | null,"n_players"?: number | null,"optimiser"?: Json | null,"phase"?: string,"published"?: boolean,"queued_at"?: string,"reason"?: string,"requested_by"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"steps"?: number,"tau"?: number
+                    "components"?: number | null,"engine_version"?: string | null,"error"?: string | null,"failures"?: number,"finished_at"?: string | null,"gamma"?: number,"heartbeat_at"?: string | null,"id"?: never,"lease_until"?: string | null,"match_signature"?: string | null,"n_matches"?: number | null,"n_players"?: number | null,"optimiser"?: Json | null,"phase"?: string,"published"?: boolean,"queued_at"?: string,"reason"?: string,"requested_by"?: string | null,"started_at"?: string | null,"status"?: Database["public"]['Enums']["run_status"],"steps"?: number,"tau"?: number,"reviewed_by"?: string | null,"reviewed_at"?: string | null,"review_note"?: string | null
                   }
                   Relationships: [
                     
@@ -899,6 +930,8 @@ isOneToOne: false
 { Args: { "p_court": string,"p_calibration": Json,"p_note"?: string }; Returns: undefined },
 "set_my_sports":
 { Args: { "p_sports": string[] }; Returns: string[] },
+"create_badminton_tournament":
+{ Args: { "p_name": string,"p_venue": string,"p_description": string,"p_starts_on": string,"p_ends_on": string,"p_registration_closes_at": string | null,"p_categories": Json }; Returns: string },
 "create_pickleball_tournament":
 { Args: { "p_name": string,"p_venue": string,"p_description": string,"p_starts_on": string,"p_ends_on": string,"p_registration_closes_at": string | null,"p_system": string,"p_categories": Json }; Returns: string },
 "register_single":
@@ -968,6 +1001,22 @@ isOneToOne: false
 "place_food_order":
 { Args: { "p_court"?: string,"p_fulfilment": string,"p_items": Json,"p_name": string,"p_note"?: string,"p_pay"?: string,"p_phone": string,"p_stall": string }; Returns: Json
                            },
+"admin_publish_rating_run":
+{ Args: { "p_run": number,"p_reason": string }; Returns: undefined },
+"admin_discard_rating_run":
+{ Args: { "p_run": number,"p_reason": string }; Returns: undefined },
+"admin_rating_review":
+{ Args: { "p_run": number }; Returns: { "player_id": string,"full_name": string,"gender": string,"level": string,"rating": number,"sd": number,"n_matches": number,"current_rating": number | null,"change": number | null }[] },
+"admin_set_rating_review":
+{ Args: { "p_on": boolean,"p_reason": string }; Returns: undefined },
+"admin_set_levels_source":
+{ Args: { "p_source": string,"p_reason": string }; Returns: undefined },
+"admin_set_promotion_rule":
+{ Args: { "p_min_matches": number,"p_percentile": number,"p_min_group": number,"p_reason": string }; Returns: undefined },
+"player_results":
+{ Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
+"dismiss_claim_candidates":
+{ Args: { "p_players": string[] }; Returns: undefined },
 "admin_claims":
 { Args: { "p_status"?: string }; Returns: {
               "id": string,"status": string,"created_at": string,"note": string | null,"user_email": string | null,"user_phone": string | null,"own_player": string,"own_name": string,"target_player": string,"target_name": string,"target_matches": number,"target_events": string | null,"similarity": number,"phone_match": boolean

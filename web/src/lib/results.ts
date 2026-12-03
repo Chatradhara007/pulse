@@ -63,3 +63,22 @@ export function resultTable(matches: ResultMatch[], minPlayed = 1): ResultRow[] 
       y.won - x.won || y.winPct - x.winPct ||
       (y.gamesFor - y.gamesAgainst) - (x.gamesFor - x.gamesAgainst) || x.name.localeCompare(y.name));
 }
+
+/** A row of player_results() (20261203000400): the same totals, added up in the database. */
+export interface ResultTotals {
+  player_id: string; full_name: string; gender: string | null; played: number; won: number; lost: number; games_for: number; games_against: number;
+}
+
+/** resultTable's output from database totals: same rows, same order, without reading every match. */
+export function resultTableFromTotals(totals: ResultTotals[], minPlayed = 1): ResultRow[] {
+  return totals
+    .filter((t) => t.played >= minPlayed)
+    .map((t) => ({
+      id: t.player_id, name: t.full_name, gender: (t.gender === "M" || t.gender === "F" ? t.gender : null) as ResultRow["gender"],
+      played: t.played, won: t.won, lost: t.lost, gamesFor: t.games_for, gamesAgainst: t.games_against,
+      winPct: Math.round((t.won / t.played) * 100),
+    }))
+    .sort((x, y) =>
+      y.won - x.won || y.winPct - x.winPct ||
+      (y.gamesFor - y.gamesAgainst) - (x.gamesFor - x.gamesAgainst) || x.name.localeCompare(y.name));
+}

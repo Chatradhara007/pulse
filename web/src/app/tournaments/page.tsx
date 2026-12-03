@@ -19,7 +19,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
   const supabase = await createClient();
   const today = new Date().toISOString().slice(0, 10);
 
-  const sport = sp.sport === "padel" || sp.sport === "pickleball" ? sp.sport : null;
+  const sport = sp.sport === "padel" || sp.sport === "pickleball" || sp.sport === "badminton" ? sp.sport : null;
   let q = supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("is_test", false);
   if (sport) q = q.eq("sport", sport);
   if (tab === "upcoming") q = q.in("status", ["open", "closed"]).gte("ends_on", today).order("starts_on");
@@ -44,7 +44,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
           ))}
         </div>
         <div className="inline-flex rounded-xl border border-line bg-surface p-1" aria-label="Sport">
-          {([[null, "All sports"], ["padel", "Padel"], ["pickleball", "Pickleball"]] as const).map(([k, label]) => (
+          {([[null, "All sports"], ["padel", "Padel"], ["pickleball", "Pickleball"], ["badminton", "Badminton"]] as const).map(([k, label]) => (
             <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} aria-current={sport === k ? "true" : undefined}
               className={cx("inline-flex min-h-9 items-center rounded-lg px-3.5 text-sm font-semibold transition",
                 sport === k ? "bg-surface-2 text-ink" : "text-ink-3 hover:text-ink")}>

@@ -52,9 +52,10 @@ export default async function ScorePage({ params }: PageProps<"/host/m/[id]">) {
       <PageHeader back={battle ? { href: `/score/tie/${battle}`, label: "Battle" } : isHost ? { href: `/host/t/${m.tournament_id}?tab=matchday`, label: m.tournaments?.name ?? "Tournament" } : { href: "/score", label: "My matches" }}
         title="Live scoring" sub={[cat && categoryLabel(cat.division, cat.level), m.round_label, m.court].filter(Boolean).join(" · ")} />
       {battle && m.status === "final" && <ButtonLink href={`/score/tie/${battle}`} className="w-full">Match done: back to the battle for the next line-up</ButtonLink>}
-      {t?.sport === "pickleball" ? (
+      {t && t.sport !== "padel" ? (
         <PbConsole initial={m} locked={!allowed} canResult={isHost} system={(m.pb_system ?? t.pb_system) === "rally" ? "rally" : "sideout"}
-          singles={cat?.division === "MS" || cat?.division === "WS" || !m.a2p} />
+          singles={cat?.division === "MS" || cat?.division === "WS" || !m.a2p}
+          courts={(courtRows ?? []).map((c) => c.name as string)} />
       ) : (
       <ScoringConsole
         initial={m}

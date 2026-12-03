@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { type Sport, SPORT_LABEL } from "@/lib/sports";
 import { cx, LiveBadge, Pill } from "@/components/ui";
 import { RATINGS_PUBLIC } from "@/lib/flags";
 import { fmtDateRange, plural, STATUS_LABEL, type TournamentStatus } from "@/lib/format";
@@ -36,7 +37,7 @@ export function TournamentCard({ t, href }: { t: TournamentRow; href?: string })
         <p className="truncate text-sm text-ink-2">{t.venue || "Hyderabad"} · {fmtDateRange(t.starts_on, t.ends_on)}</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {t.is_test && <Pill tone="warn">Test</Pill>}
-          {t.sport === "pickleball" && <SportPill />}
+          {t.sport && t.sport !== "padel" && <SportPill sport={t.sport} />}
           {t.status === "live" ? <LiveBadge /> :
             <Pill tone={t.status === "open" ? "brand" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
           {t.tournament_categories && t.tournament_categories.length > 0 && (
@@ -50,7 +51,8 @@ export function TournamentCard({ t, href }: { t: TournamentRow; href?: string })
   );
 }
 
-/** Marks a pickleball event (padel is the default and carries no badge). */
-export function SportPill() {
-  return <span className="inline-flex items-center rounded-full bg-lv-pro-soft px-2.5 py-1 text-xs font-bold whitespace-nowrap text-lv-pro">Pickleball</span>;
+/** Marks a pickleball or badminton event (padel is the default and carries no badge). */
+export function SportPill({ sport }: { sport: string }) {
+  const tone = sport === "badminton" ? "bg-lv-beg-soft text-lv-beg" : "bg-lv-pro-soft text-lv-pro";
+  return <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap ${tone}`}>{SPORT_LABEL[sport as Sport] ?? sport}</span>;
 }

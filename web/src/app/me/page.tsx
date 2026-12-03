@@ -42,7 +42,7 @@ export default async function MePage() {
   const today = new Date().toISOString().slice(0, 10);
   const [player, rating, levels, incoming, myEntryIds, candidates, myClaim] = await Promise.all([
     supabase.from("players").select("id, full_name, city").eq("id", me.player_id).single(),
-    supabase.from("current_ratings").select("rating, sd, n_matches").eq("player_id", me.player_id).maybeSingle(),
+    supabase.from("current_ratings").select("rating, sd, n_matches, entry_category").eq("player_id", me.player_id).maybeSingle(),
     supabase.from("player_levels").select("division, level").eq("player_id", me.player_id),
     supabase.from("partner_requests")
       .select("id, expires_at, from_player, players!partner_requests_from_player_fkey(full_name), tournaments(name, starts_on), tournament_categories(division, level)")
@@ -84,7 +84,7 @@ export default async function MePage() {
         </div>
         {RATINGS_PUBLIC && <div className="text-right">
           <p className="text-3xl score font-bold">{fmtRating(r?.rating)}</p>
-          <p className="text-xs text-ink-3">{r ? `likely ${ratingRange(r.rating, r.sd)}` : "unrated"}</p>
+          <p className="text-xs text-ink-3">{r ? `${r.entry_category ? r.entry_category + " · " : ""}likely ${ratingRange(r.rating, r.sd)}` : "unrated"}</p>
         </div>}
       </Card>
       {RATINGS_PUBLIC && r && Number(r.sd) > SEEDABLE_SD && (

@@ -75,7 +75,7 @@ export function ProfileForm({ initial, next, genderLocked }: {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (!f.gender) { setErr("Please choose Men's or Women's."); return; }
-    if (!f.sports.length) { setErr("Pick at least one sport: padel, pickleball or both."); return; }
+    if (!f.sports.length) { setErr("Pick at least one sport."); return; }
     setBusy(true);
     setErr(null);
     const { error } = await createClient().rpc("complete_profile", {
@@ -112,8 +112,8 @@ export function ProfileForm({ initial, next, genderLocked }: {
       </fieldset>
       <fieldset className="space-y-1.5">
         <legend className="text-sm font-semibold">What do you play?</legend>
-        <div className="grid grid-cols-2 gap-2">
-          {([["padel", "Padel"], ["pickleball", "Pickleball"]] as const).map(([k, label]) => {
+        <div className="grid grid-cols-3 gap-2">
+          {([["padel", "Padel"], ["pickleball", "Pickleball"], ["badminton", "Badminton"]] as const).map(([k, label]) => {
             const on = f.sports.includes(k);
             return (
               <button key={k} type="button" aria-pressed={on}
@@ -125,7 +125,7 @@ export function ProfileForm({ initial, next, genderLocked }: {
             );
           })}
         </div>
-        <p className="text-xs text-ink-3">Pick one or both. Pickleball results never change your padel rating.</p>
+        <p className="text-xs text-ink-3">Pick any. Only padel results count toward your PULSE rating.</p>
       </fieldset>
       <Field label="Phone" hint="Only you, the hosts of events you enter, and the admin can see it.">
         <input className={inputCls} required inputMode="tel" autoComplete="tel" placeholder="98765 43210"
@@ -148,6 +148,17 @@ export function ClaimCard({ candidates, claim }: { candidates: ClaimCandidate[];
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // "None of these are me": saved on the account (claim_dismissals), so it holds on every device;
+  // a new look-alike name that turns up later is still shown
+  const [dismissed, setDismissed] = useState(false);
+  async function dismiss() {
+    setBusy("dismiss");
+    const { error } = await createClient().rpc("dismiss_claim_candidates", { p_players: candidates.map((c) => c.player_id) });
+    setBusy(null);
+    if (error) { setErr(error.message); return; }
+    setDismissed(true);
+    router.refresh();
+  }
 
   async function ask(id: string) {
     setBusy(id);
@@ -175,7 +186,7 @@ export function ClaimCard({ candidates, claim }: { candidates: ClaimCandidate[];
       </Card>
     );
   }
-  if (!candidates.length) return null;
+  if (!candidates.length || (dismissed && claim?.status !== "rejected")) return null;
   return (
     <Card className="space-y-3 p-4">
       <div>
@@ -199,6 +210,9 @@ export function ClaimCard({ candidates, claim }: { candidates: ClaimCandidate[];
           </li>
         ))}
       </ul>
+      <button type="button" className="text-sm font-semibold text-ink-3 hover:text-ink" disabled={!!busy} onClick={() => void dismiss()}>
+        {busy === "dismiss" ? "…" : "None of these are me"}
+      </button>
     </Card>
   );
 }

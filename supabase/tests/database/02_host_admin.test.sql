@@ -85,6 +85,7 @@ reset role;
 select is(public.resolve_player('H5'), 'H1', 'the merged id resolves to the survivor');
 
 -- ── hysteresis: a Pro only drops once clearly below the line ──────────
+update public.rating_settings set levels_from = 'rating', review_runs = false;   -- band levels, published straight away
 insert into public.rating_runs (status) values ('running');
 insert into public.player_ratings (run_id, player_id, rating, sd, seedable, n_matches, n_partners, entry_category)
 values ((select max(id) from public.rating_runs), 'H2', 6.2, 0.5, true, 10, 3, 'Advanced');

@@ -66,6 +66,7 @@ export default async function AdminHome() {
               Run #{health.latest.id}:
               <Pill tone={health.latest.status === "failed" ? "danger" : "warn"}>{health.latest.status} · {health.latest.phase}</Pill>
               {health.latest.error && <span className="text-danger">{health.latest.error}</span>}
+              {health.latest.status === "done" && health.latest.phase === "review" && <Link href="/admin/ratings" className="font-semibold text-brand hover:underline">Review and publish →</Link>}
             </p>
           )}
           <RecomputeButton disabled={!!busy} />

@@ -123,7 +123,7 @@ export function RegisterWizard({ tournamentId, categories: allCats, myGender, pi
 
       {step === 0 && (
         <div className="space-y-5">
-          <p className="text-sm text-ink-2">{pickleball ? "Pickleball brackets are self-declared: pick the level you really play at." : "Categories follow your rating. You can always play up, never down."}</p>
+          <p className="text-sm text-ink-2">{pickleball ? "Brackets are self-declared: pick the level you really play at." : "Categories follow your rating. You can always play up, never down."}</p>
           {byDivision.map(([d, cs]) => (
             <div key={d} className="space-y-2">
               <h2 className="text-sm font-bold uppercase tracking-wide text-ink-3">{DIVISION_LABEL[d]}</h2>

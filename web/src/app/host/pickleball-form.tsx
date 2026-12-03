@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Card, cx, Field, inputCls, Notice } from "@/components/ui";
 import { DIVISION_LABEL, type Division, type Level, LEVEL_LABEL } from "@/lib/format";
-import { PB_PRESETS, pbJson, pbLabel, pbRules, type PbSystem } from "@/lib/pickleball";
+import { pbJson, pbLabel, pbRules, presetsFor, type PbSystem } from "@/lib/pickleball";
 import { createClient } from "@/lib/supabase/client";
 
 type Format = "groups_knockout" | "knockout" | "round_robin" | "knockout_plate" | "double_elim" | "americano" | "mexicano" | "ladder" | "league";
@@ -37,11 +37,12 @@ const LEVELS: Level[] = ["beginner", "medium", "pro"];
 const RUBBERS = ["MS", "WS", "MD", "WD", "XD"];
 const singlesDiv = (d: Division) => d === "MS" || d === "WS";
 const divName = (d: Division) => (singlesDiv(d) ? DIVISION_LABEL[d] : `${DIVISION_LABEL[d]} doubles`);
+type GameSport = "pickleball" | "badminton";
 /** Formats the database accepts for a division (categories_sport_guard). */
-function formatsFor(d: Division, system: PbSystem): Format[] {
+function formatsFor(d: Division, system: PbSystem, sport: GameSport = "pickleball"): Format[] {
   const all: Format[] = ["groups_knockout", "knockout", "knockout_plate", "double_elim", "round_robin"];
-  const ok = all.filter((f) => !(f === "double_elim" && system === "rally" && !singlesDiv(d)));
-  if (["OD", "MD", "WD"].includes(d)) ok.push("americano", "mexicano");
+  const ok = all.filter((f) => !(sport === "pickleball" && f === "double_elim" && system === "rally" && !singlesDiv(d)));
+  if (sport === "pickleball" && ["OD", "MD", "WD"].includes(d)) ok.push("americano", "mexicano");
   if (singlesDiv(d)) ok.push("ladder");
   if (d === "OD") ok.push("league");
   return ok;
@@ -49,22 +50,28 @@ function formatsFor(d: Division, system: PbSystem): Format[] {
 const individual = (c: Cat) => singlesDiv(c.division) || ["americano", "mexicano", "ladder"].includes(c.format);
 const usesKo = (f: Format) => ["groups_knockout", "knockout", "knockout_plate", "double_elim"].includes(f);
 const usesPool = (f: Format) => ["groups_knockout", "round_robin", "americano", "mexicano", "ladder", "league"].includes(f);
-const blank = (d: Division = "OD", l: Level = "medium"): Cat =>
-  ({ division: d, level: l, format: "groups_knockout", pool: "pb_1_15", ko: "pb_bo3_11", final: "", max_teams: 16, entry_fee: 0,
-     social_courts: 0, ladder_range: 3, ladder_days: 7, league_rubbers: [...RUBBERS], league_deciders: true, league_min_apps: 0 });
+const blank = (d: Division = "OD", l: Level = "medium", sport: GameSport = "pickleball"): Cat =>
+  ({ division: d, level: l, format: "groups_knockout",
+     pool: sport === "badminton" ? "bd_1_21" : "pb_1_15", ko: sport === "badminton" ? "bd_bo3_21" : "pb_bo3_11", final: "", max_teams: 16, entry_fee: 0,
+     social_courts: 0, ladder_range: 3, ladder_days: 7, league_rubbers: [...RUBBERS], league_deciders: sport === "pickleball", league_min_apps: 0 });
 
-/** Apply the event-wide optional rules to one preset: shorter deciding game, hard cap. */
+/** Apply the event-wide optional rules to one preset: shorter deciding game, hard cap.
+ *  Badminton presets already carry the BWF cap (30 at 29-all) and take no options. */
 function withOptions(preset: string, decider: boolean, cap: boolean) {
   const r = pbRules(preset);
+  if (r.sport === "badminton") return pbJson(r);
   return pbJson({ ...r, decider_points: decider && r.best_of > 1 ? Math.min(9, r.points - 2) : 0, cap: cap ? r.points + 4 : 0 });
 }
 
-export function PickleballForm() {
+/** New pickleball or badminton event. Both are game-scored; badminton is always rally scoring. */
+export function PickleballForm({ sport = "pickleball" }: { sport?: GameSport }) {
+  const bd = sport === "badminton";
+  const presets = presetsFor(sport);
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
   const [f, setF] = useState({ name: "", venue: "", description: "", starts_on: today, ends_on: today, closes: "" });
-  const [system, setSystem] = useState<PbSystem>("sideout");
-  const [cats, setCats] = useState<Cat[]>([blank("MD"), blank("XD")]);
+  const [system, setSystem] = useState<PbSystem>(bd ? "rally" : "sideout");
+  const [cats, setCats] = useState<Cat[]>(bd ? [blank("MS", "medium", sport), blank("XD", "medium", sport)] : [blank("MD"), blank("XD")]);
   const [decider, setDecider] = useState(false);
   const [cap, setCap] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -72,15 +79,15 @@ export function PickleballForm() {
   const set = (i: number, v: Partial<Cat>) => setCats(cats.map((c, j) => {
     if (j !== i) return c;
     const n = { ...c, ...v };
-    if (!formatsFor(n.division, system).includes(n.format)) n.format = formatsFor(n.division, system)[0]!;
+    if (!formatsFor(n.division, system, sport).includes(n.format)) n.format = formatsFor(n.division, system, sport)[0]!;
     if ((n.format === "americano" || n.format === "mexicano") && !v.pool && c.format !== n.format) n.pool = "pb_1_21";
-    if (n.format === "ladder" && c.format !== "ladder") n.pool = "pb_bo3_11";
-    if (n.format === "league" && c.format !== "league") n.pool = "pb_bo3_11";
+    if (n.format === "ladder" && c.format !== "ladder") n.pool = bd ? "bd_bo3_21" : "pb_bo3_11";
+    if (n.format === "league" && c.format !== "league") n.pool = bd ? "bd_bo3_21" : "pb_bo3_11";
     return n;
   }));
   const pickSystem = (s: PbSystem) => {
     setSystem(s);
-    setCats(cats.map((c) => (formatsFor(c.division, s).includes(c.format) ? c : { ...c, format: formatsFor(c.division, s)[0]! })));
+    setCats(cats.map((c) => (formatsFor(c.division, s, sport).includes(c.format) ? c : { ...c, format: formatsFor(c.division, s, sport)[0]! })));
   };
   const dupes = new Set(cats.map((c) => `${c.division}:${c.level}`)).size !== cats.length;
 
@@ -97,14 +104,17 @@ export function PickleballForm() {
       final_scoring: usesKo(c.format) && c.final ? withOptions(c.final, decider, cap) : null,
       social_courts: c.social_courts > 0 ? c.social_courts : null,
       ladder_range: c.ladder_range, ladder_days: c.ladder_days,
-      league_rubbers: RUBBERS.filter((r) => c.league_rubbers.includes(r)), league_deciders: c.league_deciders, league_min_apps: c.league_min_apps,
+      league_rubbers: RUBBERS.filter((r) => c.league_rubbers.includes(r)), league_deciders: !bd && c.league_deciders, league_min_apps: c.league_min_apps,
     }));
-    const { data, error } = await createClient().rpc("create_pickleball_tournament", {
+    const common = {
       p_name: f.name, p_venue: f.venue, p_description: f.description,
       p_starts_on: f.starts_on, p_ends_on: f.ends_on < f.starts_on ? f.starts_on : f.ends_on,
       p_registration_closes_at: f.closes ? new Date(f.closes).toISOString() : null,
-      p_system: system, p_categories: payload,
-    });
+      p_categories: payload,
+    };
+    const { data, error } = bd
+      ? await createClient().rpc("create_badminton_tournament", common)
+      : await createClient().rpc("create_pickleball_tournament", { ...common, p_system: system });
     setBusy(false);
     if (error) { setErr(error.message); return; }
     router.push(`/host/t/${data}`);
@@ -114,7 +124,7 @@ export function PickleballForm() {
     <Field label={label}>
       <select className={inputCls} value={value} onChange={(e) => onChange(e.target.value)}>
         {allowNone && <option value="">Same as knockouts</option>}
-        {PB_PRESETS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+        {presets.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
       </select>
     </Field>
   );
@@ -126,7 +136,7 @@ export function PickleballForm() {
         <Card className="space-y-4 p-5">
           <p className="text-[17px] font-bold">Event details</p>
           <Field label="Name"><input className={inputCls} required minLength={3} maxLength={100} value={f.name}
-            placeholder="e.g. Hyderabad Pickleball Open" onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+            placeholder={bd ? "e.g. Hyderabad Badminton Open" : "e.g. Hyderabad Pickleball Open"} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
           <Field label="Venue"><input className={inputCls} maxLength={120} value={f.venue} placeholder="Club, area"
             onChange={(e) => setF({ ...f, venue: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-3">
@@ -141,6 +151,12 @@ export function PickleballForm() {
             onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         </Card>
 
+        {bd ? (
+          <Card className="space-y-2 p-5">
+            <p className="text-[17px] font-bold">Scoring</p>
+            <p className="text-sm text-ink-2">Rally scoring under the BWF Laws: every rally scores, the rally winner serves, a game is won by 2 with 30 winning at 29-all, and the winner of a game serves first in the next. Intervals at 11 and 2 minutes between games.</p>
+          </Card>
+        ) : (
         <Card className="space-y-3 p-5">
           <p className="text-[17px] font-bold">Scoring system</p>
           <div className="flex flex-wrap gap-2">
@@ -156,11 +172,12 @@ export function PickleballForm() {
           </p>
           <p className="text-xs text-warn">Locked once entries open, and the same on every court and round.</p>
         </Card>
+        )}
 
         <Card className="space-y-4 p-5">
           <div className="space-y-1">
             <p className="text-[17px] font-bold">Categories</p>
-            <p className="text-sm text-ink-2">Doubles, singles and social formats. A player can enter several categories but not two levels of the same one.</p>
+            <p className="text-sm text-ink-2">{bd ? "Singles, doubles and mixed." : "Doubles, singles and social formats."} A player can enter several categories but not two levels of the same one.</p>
           </div>
           {cats.map((c, i) => (
             <div key={i} className="space-y-3 rounded-xl border border-line bg-surface-2/40 p-4">
@@ -181,7 +198,7 @@ export function PickleballForm() {
                 </Field>
                 <Field label="Format">
                   <select className={inputCls} value={c.format} onChange={(e) => set(i, { format: e.target.value as Format })}>
-                    {formatsFor(c.division, system).map((k) => <option key={k} value={k}>{FORMAT_LABEL[k]}</option>)}
+                    {formatsFor(c.division, system, sport).map((k) => <option key={k} value={k}>{FORMAT_LABEL[k]}</option>)}
                   </select>
                 </Field>
                 {usesPool(c.format) && presetSelect(c.pool, (v) => set(i, { pool: v }),
@@ -209,8 +226,8 @@ export function PickleballForm() {
                 {c.format === "league" && <>
                   <Field label="Rubbers played before a player can be in a decider (0 = any)"><input type="number" min={0} max={20} className={inputCls} value={c.league_min_apps}
                     onChange={(e) => set(i, { league_min_apps: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} /></Field>
-                  <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={c.league_deciders}
-                    onChange={(e) => set(i, { league_deciders: e.target.checked })} /> Drawn ties go to a deciding game</label>
+                  {!bd && <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={c.league_deciders}
+                    onChange={(e) => set(i, { league_deciders: e.target.checked })} /> Drawn ties go to a deciding game</label>}
                 </>}
               </div>
               {c.format === "league" && (
@@ -227,9 +244,10 @@ export function PickleballForm() {
             </div>
           ))}
           {dupes && <Notice>Two rows are the same category and level. Change one.</Notice>}
-          <Button type="button" variant="secondary" onClick={() => setCats([...cats, blank()])}>+ Add a category</Button>
+          <Button type="button" variant="secondary" onClick={() => setCats([...cats, blank("OD", "medium", sport)])}>+ Add a category</Button>
         </Card>
 
+        {!bd && (
         <Card className="divide-y divide-line px-5">
           <p className="py-4 text-[17px] font-bold">Optional rules</p>
           {([
@@ -242,6 +260,7 @@ export function PickleballForm() {
             </label>
           ))}
         </Card>
+        )}
 
         <div className="flex gap-2">
           <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create tournament"}</Button>
@@ -252,17 +271,18 @@ export function PickleballForm() {
         <Card className="space-y-2 p-5 text-sm">
           <p className="font-bold">Event rules players will see</p>
           {[
-            ["Scoring", system === "rally" ? "Rally scoring" : "Side-out scoring"],
+            ["Scoring", bd ? "Rally scoring (BWF)" : system === "rally" ? "Rally scoring" : "Side-out scoring"],
             ...cats.slice(0, 3).map((c) => [`${DIVISION_LABEL[c.division]} · ${LEVEL_LABEL[c.level]}`,
               c.format === "groups_knockout" ? `Pools: ${pbLabel(withOptions(c.pool, decider, cap))}. Knockouts: ${pbLabel(withOptions(c.ko, decider, cap))}`
                 : `${FORMAT_LABEL[c.format].split(" (")[0]}: ${pbLabel(withOptions(usesPool(c.format) ? c.pool : c.ko, decider, cap))}`]),
             ["Pool ranking", "Wins → head-to-head (2 tied) → points among the tied → pool points → fewest conceded"],
+            ...(bd ? [["Service", "Rally winner serves; game winner serves first in the next game"]] : []),
             ["Walkovers", "A win at the minimum margin, left out of point difference"],
             ["Grace period", "10 minutes after the call, then a walkover"],
           ].map(([k, v]) => (
             <div key={k} className="flex gap-3 border-t border-line py-2"><span className="w-28 shrink-0 text-ink-2">{k}</span><span className="font-medium">{v}</span></div>
           ))}
-          <p className="pt-1 text-xs text-ink-3">Pickleball results don&apos;t change anyone&apos;s padel rating.</p>
+          <p className="pt-1 text-xs text-ink-3">{bd ? "Badminton" : "Pickleball"} results don&apos;t change anyone&apos;s padel rating.</p>
         </Card>
       </aside>
     </form>

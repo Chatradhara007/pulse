@@ -9,6 +9,7 @@ import {
 import { type MatchRow, RESULT_LABEL, sideName } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/client";
 import { useLiveMatches } from "@/lib/use-live-matches";
+import { CourtPicker } from "./console";
 
 type Op = { type: string; side?: "a" | "b"; confirm_other?: boolean };
 type Queued = { clientId: string; op: Op; baseVersion: number };
@@ -26,10 +27,11 @@ function deviceId() {
   } catch { return crypto.randomUUID(); }
 }
 
-/** Pickleball scorer: tap the side that WON THE RALLY. The serve, server number,
+/** Pickleball and badminton scorer: tap the side that WON THE RALLY. The serve, server number,
  *  side-outs, game ends and the score call all follow from that. */
-export function PbConsole({ initial, locked, canResult, system, singles = false }: {
+export function PbConsole({ initial, locked, canResult, system, singles = false, courts = [] }: {
   initial: MatchRow; locked: boolean; canResult: boolean; system: PbSystem; singles?: boolean;
+  courts?: string[];                     // the event's courts, for "which court is this on?"
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -44,6 +46,7 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
   };
   const scoring = server.scoring ?? server.tournament_categories?.scoring ?? "pb_bo3_11";
   const r = pbRules(scoring);
+  const bd = r.sport === "badminton";
   const qKey = `pulse.queue.${initial.id}`;
 
   const [queue, setQueue] = useState<Queued[]>(() => {
@@ -175,10 +178,44 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
   const mid = switchAt(r.points);
   const deciding = idx === r.best_of - 1;
   const banner = decided && !done ? `${short(teams[wa > wb ? 0 : 1])} win the match. Tap Finish to record it.`
-    : isLive && fresh && idx > 0 ? `New game: switch ends · 2-minute break · ${short(teams[serving === "b" ? 1 : 0])} serve first`
-    : isLive && deciding && hi === mid && lo < mid ? "Switch ends: midpoint of the deciding game"
+    : isLive && fresh && idx > 0 ? `New game: switch ends · 2-minute ${bd ? "interval" : "break"} · ${short(teams[serving === "b" ? 1 : 0])} serve first`
+    : isLive && deciding && hi === mid && lo < mid ? `Switch ends: midpoint of the deciding game${bd ? " · 60-second interval" : ""}`
+    : isLive && bd && hi === mid && lo < mid ? "Interval: 60 seconds (a side reached " + mid + ")"
     : null;
   const [more, setMore] = useState(false);
+
+  // court check, as in the padel scorer: another live match on this court means
+  // "which court is this really on?"; any time, "Change court" moves the match
+  const [otherLive, setOtherLive] = useState<{ id: string; court: string; who: string }[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const loadOtherLive = useCallback(async () => {
+    const { data } = await supabase.from("matches")
+      .select("id, court, a1p:players!matches_a1_fkey(full_name), a2p:players!matches_a2_fkey(full_name), b1p:players!matches_b1_fkey(full_name), b2p:players!matches_b2_fkey(full_name)")
+      .eq("tournament_id", initial.tournament_id).eq("status", "live").neq("id", initial.id);
+    type R = { id: string; court: string; a1p: { full_name: string }; a2p: { full_name: string } | null; b1p: { full_name: string }; b2p: { full_name: string } | null };
+    const first = (n: string) => n.split(" ")[0];
+    setOtherLive(((data ?? []) as unknown as R[]).map((x) => ({
+      id: x.id, court: x.court,
+      who: `${first(x.a1p.full_name)}${x.a2p ? ` & ${first(x.a2p.full_name)}` : ""} v ${first(x.b1p.full_name)}${x.b2p ? ` & ${first(x.b2p.full_name)}` : ""}`,
+    })));
+  }, [supabase, initial.tournament_id, initial.id]);
+  useEffect(() => {
+    void loadOtherLive();
+    const iv = setInterval(() => void loadOtherLive(), 15000);
+    return () => clearInterval(iv);
+  }, [loadOtherLive]);
+  const clash = !done && server.status !== "voided" ? otherLive.find((x) => x.court && x.court === server.court) : undefined;
+  const courtList = [...new Set([...courts, ...(server.court ? [server.court] : []), ...otherLive.map((x) => x.court).filter(Boolean)])];
+  async function moveTo(c: string) {
+    setErr(null); setMoving(true);
+    const { error } = await supabase.rpc("move_match_court", { p_match: initial.id, p_court: c });
+    setMoving(false);
+    if (error) { setErr(error.message); void loadOtherLive(); return; }
+    setPicking(false);
+    await loadOtherLive();
+    router.refresh();
+  }
 
   return (
     <div className="space-y-4">
@@ -188,7 +225,7 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
 
       <Card className="space-y-1 p-5 text-center">
         <div className="mb-1 flex items-center justify-between text-xs text-ink-3">
-          <span className="rounded-full bg-lv-pro-soft px-2 py-0.5 font-bold text-lv-pro">Pickleball</span>
+          <span className="rounded-full bg-lv-pro-soft px-2 py-0.5 font-bold text-lv-pro">{bd ? "Badminton" : "Pickleball"}</span>
           {isLive ? <LiveBadge /> : <Pill tone={done ? "brand" : "neutral"}>{done ? (RESULT_LABEL[server.result] ?? "Final") : server.status === "voided" ? "Voided" : "Not started"}</Pill>}
         </div>
         <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-2">
@@ -201,17 +238,22 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
           <p className="text-sm text-ink-2">
             {short(teams[serving === "a" ? 0 : 1])} serving{system === "sideout" && !singles ? ` · server ${live.server ?? 2}` : ""}
             {system === "sideout" && !singles && fresh && live.server === 2 ? " (first serve of the game: one server only)" : ""}
-            {singles && ` · from the ${(serving === "a" ? cur[0] : cur[1]) % 2 === 0 ? "right" : "left"}`}
+            {(singles || bd) && ` · from the ${(serving === "a" ? cur[0] : cur[1]) % 2 === 0 ? "right" : "left"}`}
           </p>
         )}
-        <p className="pt-1 text-xs text-ink-3">{systemLabel(system)} · {pbLabel(scoring)}</p>
+        <p className="pt-1 text-xs text-ink-3">{bd ? pbLabel(scoring) : `${systemLabel(system)} · ${pbLabel(scoring)}`}</p>
       </Card>
 
       {banner && <Notice tone={decided ? "brand" : "warn"}>{banner}</Notice>}
 
+      {!disabled && !done && (clash || picking) && courtList.length > 0 && (
+        <CourtPicker current={server.court} courts={courtList} otherLive={otherLive} clash={clash} live={isLive} moving={moving}
+          onPick={(c) => void moveTo(c)} onCancel={clash ? undefined : () => setPicking(false)} />
+      )}
+
       {!done && !disabled && (
         <>
-          {!isLive ? (
+          {!isLive ? (clash ? null :
             <Card className="space-y-3 p-4">
               <p className="font-semibold">Who serves first?</p>
               <div className="grid grid-cols-2 gap-2">
@@ -229,7 +271,7 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
                   const on = serving === sd;
                   return (
                     <button key={sd} type="button" onClick={() => tap({ type: "rally", side: sd })} aria-label={`${teams[i]} won the rally`}
-                      className={cx("min-h-44 rounded-3xl border-2 px-3 py-4 transition active:scale-[0.97]",
+                      className={cx("min-h-48 rounded-3xl border-2 px-3 py-4 transition active:scale-[0.97]",
                         on ? "border-brand/70 bg-brand-soft" : "border-line bg-surface-2")}>
                       <span className="score block text-6xl font-bold leading-none">{cur[i]}</span>
                       <span className="mt-2 block truncate text-[15px] font-semibold">{short(teams[i]!)}</span>
@@ -254,14 +296,20 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
           )}
 
           {isLive && (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex justify-center">
               <button type="button" disabled={!last} onClick={() => void direct({ type: "undo" })}
-                className="min-h-11 rounded-xl border border-line text-sm font-semibold disabled:opacity-40">↶ {lastIsMine ? "Undo" : `Undo (${last?.by ?? "other device"})`}</button>
+                className="rounded-full border border-line bg-surface px-5 py-2.5 text-sm font-semibold disabled:opacity-40">
+                ↶ {lastIsMine ? "Undo last rally" : `Undo (${last?.by ?? "other device"})`}
+              </button>
+            </div>
+          )}
+          {isLive && !bd && (
+            <div className="grid grid-cols-2 gap-2">
               {(["a", "b"] as const).map((sd, i) => (
                 <button key={sd} type="button" disabled={!live.timeouts || live.timeouts[sd] <= 0 || decided}
                   onClick={() => tap({ type: "timeout", side: sd })}
                   className="min-h-11 rounded-xl border border-line text-xs font-semibold disabled:opacity-40">
-                  Timeout {short(teams[i]!).split(" ")[0]} · {live.timeouts?.[sd] ?? 0}
+                  Timeout {short(teams[i]!).split(" ")[0]} · {live.timeouts?.[sd] ?? 0} left
                 </button>
               ))}
             </div>
@@ -285,6 +333,11 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
           </div>
           {more && (
             <Card className="space-y-3 p-3 text-sm">
+              {courtList.length > 0 && (
+                <Button variant="secondary" className="w-full" onClick={() => { setMore(false); void loadOtherLive(); setPicking(true); }}>
+                  Change court{server.court ? ` (now ${server.court})` : ""}
+                </Button>
+              )}
               <Button variant="danger" className="w-full" onClick={() => void direct({ type: "finish" }, "Finish this match with the current score?")}>Finish match now</Button>
               {canResult && (
                 <div className="flex flex-wrap justify-center gap-3 text-xs">
@@ -293,7 +346,7 @@ export function PbConsole({ initial, locked, canResult, system, singles = false 
                   <button type="button" className="font-semibold text-ink-2" onClick={() => void result("cancelled")}>Not played</button>
                 </div>
               )}
-              <p className="text-center text-xs text-ink-3">No-show after the 10-minute grace period: record a walkover, not 11-0.</p>
+              <p className="text-center text-xs text-ink-3">No-show after the 10-minute grace period: record a walkover, not {r.points}-0.</p>
             </Card>
           )}
         </>
