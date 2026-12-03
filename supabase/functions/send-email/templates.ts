@@ -110,6 +110,22 @@ export function render(template: string, d: Data, site: string): Rendered {
         `For <b>${esc(d.category)}</b> at <b>${esc(d.tournament)}</b>, the organiser replaced <b>${esc(d.out)}</b> with <b>${esc(d.in)}</b>.`,
         "Matches already played keep their original players. Upcoming matches now show the new team.",
       ], { label: "See the draw", href: `${site}/tournaments/${d.tournament_id}?tab=draw` });
+    case "host_access_granted": {
+      const what = d.quota == null ? "unlimited tournaments" : `${esc(d.quota)} ${Number(d.quota) === 1 ? "tournament" : "tournaments"}`;
+      const until = d.ends_at
+        ? `until <b>${esc(new Date(String(d.ends_at)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }))}</b>`
+        : "with no end date: it lasts until you end your tournament";
+      return mk(`You can host on PULSE — ${d.plan}`, "Payment received. You're a host.", [
+        `Thanks${d.name ? `, ${esc(d.name)}` : ""}. Your <b>${esc(d.plan)}</b> plan (₹${esc(d.amount)}) is active: ${what}, ${until}.`,
+        "Run one tournament at a time. A tournament counts as done when you press <b>Submit results</b>; until then you stay its host, even if the plan ends.",
+        `Payment reference: ${esc(d.payment_id)}`,
+      ], { label: "Create a tournament", href: `${site}/host/new` });
+    }
+    case "host_access_ended":
+      return mk(`Your ${d.plan} host plan has ended`, "Your host plan has ended", [
+        `Your <b>${esc(d.plan)}</b> plan has run its course and all its tournaments are ended. Your tournaments and results stay on PULSE.`,
+        "To host again, choose a new plan.",
+      ], { label: "See host plans", href: `${site}/host/register` });
     case "admin_review":
       return mk(`Results submitted — ${d.tournament}`, "A tournament needs review", [
         `<b>${esc(d.tournament)}</b> has submitted results. Decide whether it counts toward ratings.`,

@@ -2,8 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useCreateConfirm } from "@/components/create-confirm";
 import { Button, Card, cx, Field, inputCls, Notice } from "@/components/ui";
-import { DIVISION_LABEL, type Division, type Level, LEVEL_LABEL } from "@/lib/format";
+import { DIVISION_LABEL, type Division, fmtDateRange, type Level, LEVEL_LABEL } from "@/lib/format";
 import { pbJson, pbLabel, pbRules, presetsFor, type PbSystem } from "@/lib/pickleball";
 import { createClient } from "@/lib/supabase/client";
 
@@ -76,6 +77,7 @@ export function PickleballForm({ sport = "pickleball" }: { sport?: GameSport }) 
   const [cap, setCap] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { confirmThen, dialog, checking } = useCreateConfirm();
   const set = (i: number, v: Partial<Cat>) => setCats(cats.map((c, j) => {
     if (j !== i) return c;
     const n = { ...c, ...v };
@@ -95,8 +97,22 @@ export function PickleballForm({ sport = "pickleball" }: { sport?: GameSport }) 
     e.preventDefault();
     if (!cats.length) { setErr("Add at least one category."); return; }
     if (dupes) { setErr("Each category (e.g. Mixed doubles · Intermediate) can only be added once."); return; }
-    setBusy(true); setErr(null);
     if (cats.some((c) => c.format === "league" && !c.league_rubbers.length)) { setErr("A league tie needs at least one rubber."); return; }
+    setErr(null);
+    // Plan hosts see a final summary popup first (create-confirm.tsx); admins and admin-granted hosts don't.
+    const fees = [...new Set(cats.map((c) => c.entry_fee))];
+    await confirmThen([
+      ["Sport", bd ? "Badminton" : `Pickleball · ${system === "rally" ? "rally" : "side-out"} scoring`],
+      ["Name", f.name.trim()],
+      ["Dates", fmtDateRange(f.starts_on, f.ends_on < f.starts_on ? f.starts_on : f.ends_on)],
+      ["Venue", f.venue.trim() || "Not set"],
+      ["Categories", cats.map((c) => `${divName(c.division)} · ${LEVEL_LABEL[c.level]} (${FORMAT_LABEL[c.format]})`).join("; ")],
+      ["Entry", fees.length === 1 ? (fees[0] ? `₹${fees[0]} per entry` : "Free entry") : "Fees vary by category"],
+    ], () => void create(), setErr);
+  }
+
+  async function create() {
+    setBusy(true); setErr(null);
     const payload = cats.map((c) => ({
       division: c.division, level: c.level, format: c.format, max_teams: c.max_teams, entry_fee: c.entry_fee,
       scoring: withOptions(usesPool(c.format) ? c.pool : c.ko, decider, cap),
@@ -263,7 +279,7 @@ export function PickleballForm({ sport = "pickleball" }: { sport?: GameSport }) 
         )}
 
         <div className="flex gap-2">
-          <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create tournament"}</Button>
+          <Button type="submit" disabled={busy || checking}>{busy ? "Creating…" : checking ? "Checking…" : "Create tournament"}</Button>
         </div>
       </div>
 
@@ -285,6 +301,7 @@ export function PickleballForm({ sport = "pickleball" }: { sport?: GameSport }) 
           <p className="pt-1 text-xs text-ink-3">{bd ? "Badminton" : "Pickleball"} results don&apos;t change anyone&apos;s padel rating.</p>
         </Card>
       </aside>
+      {dialog}
     </form>
   );
 }

@@ -23,6 +23,7 @@ export function Footer() {
           <Link href="/about" className="block text-ink-2 hover:text-ink">How PULSE works</Link>
           <Link href="/about#ratings" className="block text-ink-2 hover:text-ink">About the rating</Link>
           <Link href="/login" className="block text-ink-2 hover:text-ink">Sign in</Link>
+          <Link href="/host/register" className="block font-semibold text-brand hover:underline">Register as host</Link>
         </nav>
       </div>
     </footer>

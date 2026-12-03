@@ -434,3 +434,8 @@ verify_jwt = false
 
 [functions.send-email]
 verify_jwt = false
+
+# Called by Razorpay, which signs the body instead of sending a JWT;
+# the function checks that signature itself.
+[functions.razorpay-webhook]
+verify_jwt = false

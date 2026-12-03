@@ -1,3 +1,20 @@
+# Paid host plans (4 Dec 2026)
+
+Anyone can buy host access: footer **Register as host** → `/host/register` (plans) →
+`/host/register/details` (host details) → Razorpay Payment Link → `razorpay-webhook`
+function grants the plan → confirmation email. Admins and admin-granted hosts are unchanged.
+
+- Rules: one tournament at a time; a tournament counts when results are submitted; a
+  running tournament keeps its host after the plan expires; cancelled before any match
+  finished = slot back. Enforced in the database (trigger on `tournaments` insert), not the UI.
+- Final confirmation popup before creating a tournament (plan hosts only).
+- `/admin/hosts`: paid plans (revoke) and unpaid checkouts (Mark paid, for UPI/bank transfers).
+- New: migration `20261204000100_host_plans.sql`, test `23_host_plans.test.sql`, function
+  `razorpay-webhook`, email templates `host_access_granted` / `host_access_ended`.
+- Go-live: apply the migration, deploy `razorpay-webhook` and `send-email`, set
+  `RAZORPAY_WEBHOOK_SECRET` (Supabase) and `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` (Vercel),
+  add the webhook in Razorpay (event `payment_link.paid`, URL `<project>/functions/v1/razorpay-webhook`).
+
 # Changes · week 1 head start (28 Nov 2026)
 
 UI redesign of the public pages, the live-site bug fixes, repo clean-up, and the

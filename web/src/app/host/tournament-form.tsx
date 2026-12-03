@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { useCreateConfirm } from "@/components/create-confirm";
 import { Button, Card, cx, Field, inputCls, Notice } from "@/components/ui";
 import { ScoringEditor } from "@/components/scoring-editor";
-import { categoryLabel, DIVISION_LABEL, type Division, DIVISIONS, type Level, LEVEL_LABEL, LEVEL_ORDER, plural } from "@/lib/format";
+import { categoryLabel, DIVISION_LABEL, type Division, DIVISIONS, fmtDateRange, type Level, LEVEL_LABEL, LEVEL_ORDER, plural } from "@/lib/format";
 import type { Scoring } from "@/lib/queries";
 import { scoringLabel } from "@/lib/scoring";
 import { createClient } from "@/lib/supabase/client";
@@ -29,6 +30,7 @@ export function TournamentForm() {
   const [showMore, setShowMore] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { confirmThen, dialog, checking } = useCreateConfirm();
 
   const chosen = useMemo(() => [...on].map((k) => {
     const [division, level] = k.split(":") as [Division, Level];
@@ -38,9 +40,22 @@ export function TournamentForm() {
   const toggle = (k: string) => setOn((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const setOne = (k: string, patch: Partial<Settings>) => setCustom((c) => ({ ...c, [k]: { ...c[k], ...patch } }));
 
+  // Plan hosts see a final summary popup first (create-confirm.tsx); admins and admin-granted hosts don't.
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!chosen.length) { setErr("Pick at least one category in step 2."); return; }
+    setErr(null);
+    const ends = f.ends_on < f.starts_on ? f.starts_on : f.ends_on;
+    await confirmThen([
+      ["Name", f.name.trim()],
+      ["Dates", fmtDateRange(f.starts_on, ends)],
+      ["Venue", f.venue.trim() || "Not set"],
+      ["Categories", chosen.map((c) => categoryLabel(c.division, c.level)).join(", ")],
+      ["Entry & rules", `${summary} · ${[...new Set(chosen.map((c) => scoringLabel(c.scoring)))].join(" / ")}`],
+    ], () => void create(), setErr);
+  }
+
+  async function create() {
     setBusy(true);
     setErr(null);
     const { data, error } = await createClient().rpc("create_tournament", {
@@ -198,8 +213,9 @@ export function TournamentForm() {
           <p className="font-semibold">{f.name.trim() || "New tournament"}</p>
           <p className="text-sm text-ink-2">{summary} · saved as a private draft</p>
         </div>
-        <Button type="submit" disabled={busy || !chosen.length}>{busy ? "Creating…" : "Create draft"}</Button>
+        <Button type="submit" disabled={busy || checking || !chosen.length}>{busy ? "Creating…" : checking ? "Checking…" : "Create draft"}</Button>
       </div>
+      {dialog}
     </form>
   );
 }

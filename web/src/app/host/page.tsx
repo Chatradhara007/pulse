@@ -1,10 +1,12 @@
 import Link from "next/link";
+import type { MyHostPlan } from "@/components/create-confirm";
 import { NotAllowed } from "@/components/not-allowed";
 import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/components/tournament-card";
 import { ButtonLink, Empty, LiveBadge, PageHeader, Section } from "@/components/ui";
 import { getUserId, getWhoami } from "@/lib/auth";
 import { fmtDateRange, plural } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
+import { HostPlanCard } from "./plan-card";
 
 export const metadata = { title: "Host" };
 
@@ -13,9 +15,12 @@ export default async function HostHome() {
   if (!me.is_host) return <NotAllowed role="host" signedIn={me.signed_in} />;
   const supabase = await createClient();
   const userId = await getUserId();
-  const { data } = await supabase.from("tournaments")
-    .select(TOURNAMENT_SELECT)
-    .eq("host_user", userId ?? "").order("starts_on", { ascending: false });
+  const [{ data }, { data: plan }] = await Promise.all([
+    supabase.from("tournaments")
+      .select(TOURNAMENT_SELECT)
+      .eq("host_user", userId ?? "").order("starts_on", { ascending: false }),
+    supabase.rpc("my_host_plan"),
+  ]);
   const all = (data ?? []) as TournamentRow[];
   const rows = all.filter((t) => !t.is_test);
   const tests = all.filter((t) => t.is_test);
@@ -36,6 +41,7 @@ export default async function HostHome() {
     <div className="space-y-8">
       <PageHeader title="Tournaments" sub="Everything you run, from first draft to rated results."
         action={<ButtonLink href="/host/new">+ New tournament</ButtonLink>} />
+      <HostPlanCard p={plan as unknown as MyHostPlan | null} />
 
       {live.map((t) => {
         const p = prog(t.id);

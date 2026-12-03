@@ -355,6 +355,45 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"host_applications": {
+                  Row: {
+                    "id": string,"user_id": string,"email": string,"plan_code": string,"amount_inr": number,"full_name": string,"phone": string,"club": string,"city": string,"usual_venue": string,"gstin": string,"billing_name": string,"status": string,"payment_link_id": string | null,"payment_link_url": string | null,"created_at": string,"paid_at": string | null
+                  }
+                  Insert: {
+                    "id"?: string,"user_id": string,"email": string,"plan_code": string,"amount_inr": number,"full_name": string,"phone": string,"club": string,"city": string,"usual_venue"?: string,"gstin"?: string,"billing_name"?: string,"status"?: string,"payment_link_id"?: string | null,"payment_link_url"?: string | null,"created_at"?: string,"paid_at"?: string | null
+                  }
+                  Update: {
+                    "id"?: string,"user_id"?: string,"email"?: string,"plan_code"?: string,"amount_inr"?: number,"full_name"?: string,"phone"?: string,"club"?: string,"city"?: string,"usual_venue"?: string,"gstin"?: string,"billing_name"?: string,"status"?: string,"payment_link_id"?: string | null,"payment_link_url"?: string | null,"created_at"?: string,"paid_at"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"host_plans": {
+                  Row: {
+                    "code": string,"name": string,"blurb": string,"price_inr": number,"tournament_quota": number | null,"duration_days": number | null,"billing": string,"features": string[],"recommended": boolean,"sort": number,"active": boolean
+                  }
+                  Insert: {
+                    "code": string,"name": string,"blurb"?: string,"price_inr": number,"tournament_quota"?: number | null,"duration_days"?: number | null,"billing": string,"features"?: string[],"recommended"?: boolean,"sort"?: number,"active"?: boolean
+                  }
+                  Update: {
+                    "code"?: string,"name"?: string,"blurb"?: string,"price_inr"?: number,"tournament_quota"?: number | null,"duration_days"?: number | null,"billing"?: string,"features"?: string[],"recommended"?: boolean,"sort"?: number,"active"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"host_subscriptions": {
+                  Row: {
+                    "id": string,"email": string,"user_id": string | null,"plan_code": string,"tournament_quota": number | null,"starts_at": string,"ends_at": string | null,"application_id": string | null,"payment_id": string | null,"amount_inr": number,"revoked_at": string | null,"revoked_by": string | null,"ended_notified_at": string | null,"created_at": string
+                  }
+                  Insert: {
+                    "id"?: string,"email": string,"user_id"?: string | null,"plan_code": string,"tournament_quota"?: number | null,"starts_at"?: string,"ends_at"?: string | null,"application_id"?: string | null,"payment_id"?: string | null,"amount_inr": number,"revoked_at"?: string | null,"revoked_by"?: string | null,"ended_notified_at"?: string | null,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"email"?: string,"user_id"?: string | null,"plan_code"?: string,"tournament_quota"?: number | null,"starts_at"?: string,"ends_at"?: string | null,"application_id"?: string | null,"payment_id"?: string | null,"amount_inr"?: number,"revoked_at"?: string | null,"revoked_by"?: string | null,"ended_notified_at"?: string | null,"created_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"host_grants": {
                   Row: {
                     "email": string,"granted_at": string,"granted_by": string | null,"revoked_at": string | null,"revoked_by": string | null
@@ -782,13 +821,13 @@ isOneToOne: false
                   ]
                 },"tournaments": {
                   Row: {
-                    "cancel_reason": string | null,"city": string,"created_at": string,"description": string,"ends_on": string,"host_user": string,"id": string,"name": string,"poster_url": string | null,"recognised": boolean,"recognised_at": string | null,"registration_closes_at": string | null,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"stream_url": string | null,"submitted_at": string | null,"updated_at": string,"venue": string,"sport": string,"pb_system": string | null,"is_test": boolean
+                    "subscription_id": string | null,"cancel_reason": string | null,"city": string,"created_at": string,"description": string,"ends_on": string,"host_user": string,"id": string,"name": string,"poster_url": string | null,"recognised": boolean,"recognised_at": string | null,"registration_closes_at": string | null,"starts_on": string,"status": Database["public"]['Enums']["tournament_status"],"stream_url": string | null,"submitted_at": string | null,"updated_at": string,"venue": string,"sport": string,"pb_system": string | null,"is_test": boolean
                   }
                   Insert: {
-                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on": string,"host_user": string,"id"?: string,"name": string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null,"is_test"?: boolean
+                    "subscription_id"?: string | null,"cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on": string,"host_user": string,"id"?: string,"name": string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on": string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null,"is_test"?: boolean
                   }
                   Update: {
-                    "cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on"?: string,"host_user"?: string,"id"?: string,"name"?: string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null,"is_test"?: boolean
+                    "subscription_id"?: string | null,"cancel_reason"?: string | null,"city"?: string,"created_at"?: string,"description"?: string,"ends_on"?: string,"host_user"?: string,"id"?: string,"name"?: string,"poster_url"?: string | null,"recognised"?: boolean,"recognised_at"?: string | null,"registration_closes_at"?: string | null,"starts_on"?: string,"status"?: Database["public"]['Enums']["tournament_status"],"stream_url"?: string | null,"submitted_at"?: string | null,"updated_at"?: string,"venue"?: string,"sport"?: string,"pb_system"?: string | null,"is_test"?: boolean
                   }
                   Relationships: [
                     
@@ -1268,6 +1307,24 @@ isOneToOne: false
                            },
 "merge_players":
 { Args: { "p_reason": string,"p_source": string,"p_target": string }; Returns: undefined
+                           },
+"my_host_plan":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"start_host_application":
+{ Args: { "p_plan": string,"p_full_name": string,"p_phone": string,"p_club": string,"p_city": string,"p_usual_venue"?: string,"p_gstin"?: string,"p_billing_name"?: string }; Returns: string
+                           },
+"attach_payment_link":
+{ Args: { "p_application": string,"p_link_id": string,"p_url": string }; Returns: undefined
+                           },
+"activate_host_subscription":
+{ Args: { "p_application": string,"p_payment_id": string,"p_amount_paise": number }; Returns: Json
+                           },
+"admin_mark_host_paid":
+{ Args: { "p_application": string,"p_reason": string }; Returns: Json
+                           },
+"revoke_host_subscription":
+{ Args: { "p_subscription": string,"p_reason": string }; Returns: undefined
                            },
 "message_entrants":
 { Args: { "p_category": string,"p_message": string,"p_tournament": string }; Returns: number
