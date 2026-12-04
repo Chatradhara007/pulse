@@ -29,38 +29,38 @@ export default async function RegisterHostPage() {
   const plans = (data ?? []) as Plan[];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-12">
-      <header className="space-y-3 pt-6 text-center md:pt-10">
-        <h1 className="text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] md:text-[56px]">Pick a plan for how often you host</h1>
-        <p className="text-base text-ink-2 md:text-lg">Run one tournament or a full season. Launch prices are live now.</p>
+    <div className="mx-auto max-w-6xl space-y-10 md:space-y-12">
+      <header className="space-y-2 pt-2 text-center md:space-y-3 md:pt-10">
+        <h1 className="text-[26px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[56px] md:leading-[1.05] md:tracking-[-0.03em]">Pick a plan for how often you host</h1>
+        <p className="text-sm text-ink-2 md:text-lg">Run one tournament or a full season. Launch prices are live now.</p>
       </header>
 
       {plans.length ? <PlanPicker plans={plans} signedIn={me.signed_in} />
         : <Card className="p-6 text-center text-ink-2">Plans aren&apos;t available right now. Please check back soon.</Card>}
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold tracking-tight">How it works</h2>
-        <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="text-lg font-bold tracking-tight md:text-xl">How it works</h2>
+        <ol className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {STEPS.map((s, i) => (
-            <Card key={s.title} className="space-y-3 p-5">
+            <Card key={s.title} className="space-y-2 p-4 md:space-y-3 md:p-5">
               <div className="flex items-center justify-between">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand"><Icon d={s.icon} /></span>
-                <span className="score text-2xl font-bold text-ink-3">0{i + 1}</span>
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-soft text-brand md:h-10 md:w-10 md:rounded-xl"><Icon d={s.icon} className="h-4 w-4 md:h-5 md:w-5" /></span>
+                <span className="score text-lg font-bold text-ink-3 md:text-2xl">0{i + 1}</span>
               </div>
-              <p className="font-bold">{s.title}</p>
-              <p className="text-sm text-ink-2">{s.body}</p>
+              <p className="text-sm font-bold md:text-base">{s.title}</p>
+              <p className="text-xs leading-relaxed text-ink-2 md:text-sm">{s.body}</p>
             </Card>
           ))}
         </ol>
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-bold tracking-tight">The rules, up front</h2>
+        <h2 className="text-lg font-bold tracking-tight md:text-xl">The rules, up front</h2>
         <Card className="divide-y divide-line">
           {RULES.map(([t, b]) => (
-            <div key={t} className="grid gap-1 px-5 py-4 md:grid-cols-[280px_1fr] md:gap-6">
-              <p className="font-semibold">{t}</p>
-              <p className="text-[15px] text-ink-2">{b}</p>
+            <div key={t} className="grid gap-1 px-4 py-3 md:grid-cols-[280px_1fr] md:gap-6 md:px-5 md:py-4">
+              <p className="text-sm font-semibold md:text-base">{t}</p>
+              <p className="text-xs leading-relaxed text-ink-2 md:text-[15px]">{b}</p>
             </div>
           ))}
         </Card>
