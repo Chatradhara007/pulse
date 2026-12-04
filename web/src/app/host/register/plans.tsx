@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ButtonLink, cx, Icon, ICONS, Pill } from "@/components/ui";
+import { ButtonLink, cx, Icon, ICONS } from "@/components/ui";
 
 export type Plan = {
   code: string; name: string; blurb: string; price_inr: number; tournament_quota: number | null;
@@ -9,88 +9,143 @@ export type Plan = {
 };
 
 const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
+const savePct = (was: number, now: number) => Math.floor((1 - now / was) * 100);
+
+/** Price-card copy that is about how the price is shown, not what the plan is
+ *  (the plan itself lives in host_plans). "was" = the struck-through compare price. */
+const SHOW: Record<string, { tag?: string; was?: (by: (c: string) => Plan | undefined) => number | undefined; note: string; offer?: string; grow?: boolean }> = {
+  single: { offer: "Introductory offer", note: "No end date" },
+  monthly: { tag: "Recommended", was: (by) => (by("single")?.price_inr ?? 0) * 2 || undefined, note: "vs. two single events" },
+  pro_monthly: { tag: "Best for organisers", was: () => 3999, note: "Launch price", grow: true },
+  yearly: { tag: "Recommended", was: (by) => (by("monthly")?.price_inr ?? 0) * 12 || undefined, note: "" },
+  pro_yearly: { tag: "Best for organisers", was: (by) => (by("pro_monthly")?.price_inr ?? 0) * 12 || undefined, note: "", grow: true },
+};
+
+const GROW = [
+  ["WhatsApp alerts to players", "Send match times, court calls and results straight to every player."],
+  ["Sponsor invites", "Invite brands to sponsor your tournament."],
+  ["Food stall invites", "Bring food brands on board to set up stalls at your event."],
+  ["Food ordering for players", "Players order from the stalls on the website during the event."],
+  ["Food sales tracking", "Track sales live and give every stall its own dashboard."],
+] as const;
 
 /**
- * Three cards like a classic pricing table: Single event on the left, the
- * recommended plan in the middle, Pro on the right. The Monthly/Yearly switch
- * swaps the middle and right cards; Single never changes.
+ * Monthly: Single event · Monthly (recommended) · Pro. Yearly: Yearly
+ * (recommended) · Pro yearly. Struck-through prices are the real comparison
+ * (two single events, or 12 months of the monthly plan), except Pro monthly's
+ * launch price.
  */
 export function PlanPicker({ plans, signedIn }: { plans: Plan[]; signedIn: boolean }) {
   const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
   const by = (code: string) => plans.find((p) => p.code === code);
-  const cards = [by("single"), by(period), by(period === "monthly" ? "pro_monthly" : "pro_yearly")].filter((p): p is Plan => !!p);
+  const codes = period === "monthly" ? ["single", "monthly", "pro_monthly"] : ["yearly", "pro_yearly"];
+  const cards = codes.map(by).filter((p): p is Plan => !!p);
 
-  // real saving of Pro yearly against 12 months of Pro monthly
   const pm = by("pro_monthly"), py = by("pro_yearly");
-  const save = pm && py ? Math.floor((1 - py.price_inr / (pm.price_inr * 12)) * 100) : 0;
+  const save = pm && py ? savePct(pm.price_inr * 12, py.price_inr) : 0;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <div className="flex justify-center">
-        <div className="inline-flex rounded-full border border-line bg-surface p-1" role="tablist" aria-label="Billing">
+        <div className="inline-flex rounded-full border border-line bg-surface p-1.5" role="tablist" aria-label="Billing">
           {(["monthly", "yearly"] as const).map((k) => (
             <button key={k} type="button" role="tab" aria-selected={period === k} onClick={() => setPeriod(k)}
-              className={cx("inline-flex min-h-10 items-center gap-2 rounded-full px-5 text-sm font-semibold transition",
-                period === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
+              className={cx("inline-flex min-h-11 items-center gap-2.5 rounded-full px-6 text-[15px] font-semibold transition",
+                period === k ? "bg-ink text-bg shadow-sm" : "text-ink-2 hover:text-ink")}>
               {k === "monthly" ? "Monthly" : "Yearly"}
               {k === "yearly" && save > 0 && (
-                <span className={cx("rounded-full px-2 py-0.5 text-[11px] font-bold", period === k ? "bg-ball text-[#0d0f11]" : "bg-brand-soft text-brand")}>
-                  Save up to {save}%
-                </span>
+                <span className="rounded-full bg-ball px-2.5 py-0.5 text-xs font-bold text-[#0d0f11]">Save up to {save}%</span>
               )}
             </button>
           ))}
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {cards.map((p) => <PlanCard key={p.code} p={p} signedIn={signedIn} featured={p.code === period} />)}
+      <div className={cx("mx-auto grid items-start gap-5", cards.length === 3 ? "max-w-6xl lg:grid-cols-3" : "max-w-[800px] md:grid-cols-2")}>
+        {cards.map((p) => <PlanCard key={p.code} p={p} by={by} signedIn={signedIn} />)}
       </div>
     </div>
   );
 }
 
-function PlanCard({ p, signedIn, featured }: { p: Plan; signedIn: boolean; featured: boolean }) {
+function PlanCard({ p, by, signedIn }: { p: Plan; by: (c: string) => Plan | undefined; signedIn: boolean }) {
+  const show = SHOW[p.code] ?? { note: "" };
+  const featured = show.tag === "Recommended";
   const headline = p.tournament_quota == null ? "Unlimited events" : p.tournament_quota === 1 ? "One event" : `${p.tournament_quota} events`;
-  const per = p.billing === "event" ? "one event" : p.billing === "monthly" ? "month" : "year";
-  const perEvent = p.tournament_quota && p.tournament_quota > 1 ? Math.round(p.price_inr / p.tournament_quota) : null;
+  const per = p.billing === "event" ? "event" : p.billing === "monthly" ? "month" : "year";
+  const was = show.was?.(by);
+  const showWas = was != null && was > p.price_inr;
+  const note = show.note || (p.billing === "yearly" && was ? `vs. ${inr(was / 12)} × 12 months` : "");
   const next = `/host/register/details?plan=${p.code}`;
   const href = signedIn ? next : `/login?next=${encodeURIComponent(next)}`;
+  const comingSoon = p.features.filter((f) => f.includes("coming soon"));
+  const features = p.features.filter((f) => !f.includes("coming soon") && !f.startsWith("Everything in"));
 
   return (
     <article className={cx(
-      "relative flex flex-col rounded-3xl border p-6 md:p-7",
+      "flex flex-col rounded-[28px] p-7 md:p-8",
       featured
-        ? "border-brand bg-[linear-gradient(180deg,var(--brand-soft),var(--surface)_70%)] shadow-[0_0_0_1px_var(--brand)]"
-        : "border-line bg-surface",
+        ? "border-2 border-brand bg-[linear-gradient(180deg,var(--brand-soft),var(--surface)_55%)]"
+        : "border border-line bg-surface",
     )}>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[15px] font-bold">{p.name}</p>
-        {featured && <Pill tone="brand" className="uppercase tracking-[0.08em]">Recommended</Pill>}
+        <p className="text-[15px] font-semibold">{p.name}</p>
+        {show.tag && <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-brand">{show.tag}</p>}
       </div>
-      <h2 className="mt-5 text-[26px] font-bold leading-tight tracking-tight md:text-[28px]">{headline}</h2>
-      <p className="mt-1.5 text-[15px] text-ink-2">{p.blurb}</p>
+      <h2 className="mt-6 text-[32px] font-extrabold leading-none tracking-tight">{headline}</h2>
+      <p className="mt-3 text-[15px] leading-relaxed text-ink-2">{p.blurb}</p>
 
-      <ButtonLink href={href} variant={featured ? "primary" : "secondary"} className="mt-6 w-full rounded-full">
+      <div className="mt-6">
+        {showWas ? (
+          <div className="flex items-center gap-2.5">
+            <s className="text-lg font-bold text-ink-3">{inr(was!)}</s>
+            <span className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand">Save {savePct(was!, p.price_inr)}%</span>
+          </div>
+        ) : show.offer ? (
+          <span className="inline-block rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand">{show.offer}</span>
+        ) : null}
+        <div className="mt-1.5 flex items-baseline gap-2">
+          <span className="text-[44px] font-extrabold leading-none tracking-tight md:text-[52px]">{inr(p.price_inr)}</span>
+          <span className="text-base text-ink-2">/ {per}</span>
+        </div>
+        {note && <p className="mt-2 text-sm text-ink-2">{note}</p>}
+      </div>
+
+      <ButtonLink href={href} variant={featured ? "primary" : "secondary"} className="mt-6 min-h-12 w-full rounded-full text-base font-bold">
         Choose {p.name}
       </ButtonLink>
 
-      <div className="mt-6 flex items-baseline gap-1.5">
-        <span className="score text-[40px] font-bold leading-none">{inr(p.price_inr)}</span>
-        <span className="text-sm text-ink-2">/ {per}</span>
-      </div>
-      <p className="mt-1 text-xs text-ink-3">
-        Inclusive of GST{perEvent ? ` · ${inr(perEvent)} per event` : ""}{p.duration_days == null ? " · no end date" : ""}
-      </p>
-
-      <ul className="mt-6 space-y-3 border-t border-line pt-5 text-[15px]">
-        {p.features.map((f) => (
+      <ul className="mt-6 space-y-3.5 border-t border-line pt-6 text-[15px]">
+        {features.map((f) => (
           <li key={f} className="flex items-start gap-3">
-            <Icon d={ICONS.check} className={cx("mt-0.5 h-[18px] w-[18px] shrink-0", featured ? "text-brand" : "text-ink-3")} />
-            <span className={f.includes("coming soon") ? "text-ink-3" : ""}>{f}</span>
+            <Icon d={ICONS.check} className="mt-0.5 h-[18px] w-[18px] shrink-0 text-brand" />
+            <span>{f}</span>
           </li>
         ))}
       </ul>
+
+      {show.grow && (
+        <div className="mt-6 rounded-2xl border border-line bg-surface-2 p-5">
+          <p className="flex items-center gap-2.5 text-[12px] font-bold uppercase tracking-[0.12em] text-brand">
+            Grow your event
+            <span className="rounded-full bg-ball px-2 py-0.5 text-[11px] tracking-normal text-[#0d0f11]">NEW</span>
+          </p>
+          <ul className="mt-4 space-y-4">
+            {GROW.map(([t, d]) => (
+              <li key={t} className="flex items-start gap-3">
+                <Icon d={ICONS.check} className="mt-0.5 h-[18px] w-[18px] shrink-0 text-brand" />
+                <span><b className="block text-[15px] font-semibold">{t}</b><span className="text-sm text-ink-2">{d}</span></span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {comingSoon.map((f) => (
+        <p key={f} className="mt-5 flex items-start gap-3 text-[15px] text-ink-3">
+          <Icon d={ICONS.check} className="mt-0.5 h-[18px] w-[18px] shrink-0" />{f}
+        </p>
+      ))}
     </article>
   );
 }

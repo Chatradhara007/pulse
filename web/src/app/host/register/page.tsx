@@ -1,4 +1,4 @@
-import { Card, CourtGraphic, Icon, ICONS } from "@/components/ui";
+import { Card, Icon, ICONS } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { type Plan, PlanPicker } from "./plans";
@@ -30,14 +30,9 @@ export default async function RegisterHostPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-12">
-      <header className="relative overflow-hidden rounded-3xl border border-line bg-surface px-6 py-10 text-center md:px-10 md:py-12">
-        <CourtGraphic className="pointer-events-none absolute -left-6 -bottom-24 h-72 text-brand opacity-[0.10]" />
-        <CourtGraphic className="pointer-events-none absolute -right-6 -top-24 h-72 rotate-180 text-brand opacity-[0.10]" />
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink-3">For organisers</p>
-        <h1 className="mx-auto mt-3 max-w-xl text-[32px] font-bold leading-tight tracking-tight md:text-[44px]">Host your tournament on PULSE</h1>
-        <p className="mx-auto mt-3 max-w-lg text-ink-2">
-          Registration, draws, live scoring and results in one place. Choose how often you host.
-        </p>
+      <header className="space-y-3 pt-6 text-center md:pt-10">
+        <h1 className="text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] md:text-[56px]">Pick a plan for how often you host</h1>
+        <p className="text-base text-ink-2 md:text-lg">Run one tournament or a full season. Launch prices are live now.</p>
       </header>
 
       {plans.length ? <PlanPicker plans={plans} signedIn={me.signed_in} />

@@ -36,13 +36,13 @@ insert into public.host_plans (code, name, blurb, price_inr, tournament_quota, d
   ('single', 'Single event', 'Host one tournament, start to finish.', 1000, 1, null, 'event',
    array['1 tournament', 'No end date: valid until you end it', 'Live scoring, draws and results', 'Every format: groups, knockouts, leagues'], false, 10),
   ('monthly', 'Monthly', 'For clubs that run an event every couple of weeks.', 1500, 2, 30, 'monthly',
-   array['2 tournaments in 30 days', 'Live scoring, draws and results', 'Every format: groups, knockouts, leagues', 'Email your entrants'], true, 20),
-  ('pro_monthly', 'Pro', 'For organisers who run events all month.', 2499, null, 30, 'monthly',
-   array['Unlimited tournaments for 30 days', 'Multi-court scheduling', 'Everything in Monthly', 'Custom branding (coming soon)'], false, 30),
+   array['2 tournaments every 30 days', 'Live scoring, draws and results', 'Every format: groups, knockouts, leagues', 'Email your entrants'], true, 20),
+  ('pro_monthly', 'Pro', 'Run events all month and earn more from sponsors and food stalls.', 2499, null, 30, 'monthly',
+   array['Unlimited tournaments for 30 days', 'Multi-court scheduling', 'Custom branding (coming soon)'], false, 30),
   ('yearly', 'Yearly', 'A full season of events.', 7500, 12, 365, 'yearly',
    array['12 tournaments in 365 days', 'Live scoring, draws and results', 'Every format: groups, knockouts, leagues', 'Email your entrants'], true, 40),
-  ('pro_yearly', 'Pro yearly', 'Unlimited events for the whole year.', 9999, null, 365, 'yearly',
-   array['Unlimited tournaments for 365 days', 'Multi-court scheduling', 'Everything in Yearly', 'Custom branding (coming soon)'], false, 50);
+  ('pro_yearly', 'Pro yearly', 'A whole year of events, plus sponsor and food-stall tools.', 9999, null, 365, 'yearly',
+   array['Unlimited tournaments for 365 days', 'Multi-court scheduling', 'Custom branding (coming soon)'], false, 50);
 
 -- ── what the buyer filled in (host details step) ────────────────────────
 create table public.host_applications (
