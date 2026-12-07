@@ -1054,6 +1054,8 @@ isOneToOne: false
 { Args: { "p_min_matches": number,"p_percentile": number,"p_min_group": number,"p_reason": string }; Returns: undefined },
 "player_results":
 { Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
+"player_results_by_level":
+{ Args: { "p_level": "beginner" | "medium" | "pro" }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
 "dismiss_claim_candidates":
 { Args: { "p_players": string[] }; Returns: undefined },
 "admin_claims":

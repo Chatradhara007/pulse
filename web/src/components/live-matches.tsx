@@ -8,15 +8,17 @@ import { type LiveScope, useLiveMatches } from "@/lib/use-live-matches";
 const ORDER: Record<MatchRow["status"], number> = { live: 0, scheduled: 1, final: 2, voided: 3 };
 
 /** A list of match cards kept current by pushed score updates. */
-export function LiveMatches({ initial, scope, showTournament = false, empty, groupByRound = false }: {
+export function LiveMatches({ initial, scope, showTournament = false, empty, groupByRound = false, sport = null }: {
   initial: MatchRow[];
   scope: LiveScope;
   showTournament?: boolean;
   empty?: { title: string; body?: string };
   groupByRound?: boolean;
+  /** Show only this sport (matches carry their tournament's sport). */
+  sport?: string | null;
 }) {
   const { rows } = useLiveMatches(initial, scope);
-  const sorted = [...rows].sort((a, b) =>
+  const sorted = rows.filter((m) => !sport || m.tournaments?.sport === sport).sort((a, b) =>
     ORDER[a.status] - ORDER[b.status] ||
     (a.scheduled_at ?? a.played_on ?? "").localeCompare(b.scheduled_at ?? b.played_on ?? ""));
 

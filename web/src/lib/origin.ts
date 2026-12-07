@@ -3,6 +3,8 @@
  *  own hostname, which would bounce a signed-in visitor to an address where
  *  their login cookie doesn't exist. */
 export function originOf(request: Request): string {
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  if (site && /^https?:\/\//.test(site)) return new URL(site).origin;
   const h = request.headers;
   const host = h.get("x-forwarded-host") ?? h.get("host");
   if (!host) return new URL(request.url).origin;

@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
  * which must never be set in production.
  */
 export async function GET(request: Request) {
-  if (process.env.NEXT_PUBLIC_DEV_LOGIN !== "true") {
+  if (process.env.NEXT_PUBLIC_DEV_LOGIN !== "true" || process.env.VERCEL) {
     return new NextResponse("Not found", { status: 404 });
   }
   const url = new URL(request.url);
@@ -22,6 +22,6 @@ export async function GET(request: Request) {
   const supabase = await createClient();
   await supabase.auth.signOut();
   const { error } = await supabase.auth.signInWithPassword({ email: `${as}@pulse.test`, password: "pulse-dev-123" });
-  if (error) return new NextResponse(`Test sign-in failed: ${error.message}`, { status: 400 });
+  if (error) return new NextResponse("Test sign-in failed.", { status: 400 });
   return NextResponse.redirect(new URL(next, originOf(request)));
 }

@@ -5,12 +5,31 @@ import {
   type Division, fmtDate, fmtRating, type Level, plural, ratingRange, SEEDABLE_SD,
 } from "@/lib/format";
 import { type ResultRow, type ResultTotals, resultTableFromTotals } from "@/lib/results";
+import { asSport, type Sport, SPORT_LABEL, SPORTS } from "@/lib/sports";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata = { title: "Leaderboard" };
 
 export default async function LeaderboardPage(props: PageProps<"/leaderboard">) {
-  return RATINGS_PUBLIC ? <RatingBoard {...props} /> : <ResultsBoard {...props} />;
+  const sp = await props.searchParams;
+  const sport = asSport(sp.sport) ?? "padel";
+  // only padel has a PULSE rating; pickleball and badminton are ranked by results
+  return sport === "padel" && RATINGS_PUBLIC ? <RatingBoard {...props} /> : <ResultsBoard {...props} sport={sport} />;
+}
+
+/** Padel / Pickleball / Badminton switch, shared by every board. Padel is the default, so it needs no parameter. */
+function SportTabs({ sport }: { sport: Sport }) {
+  return (
+    <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
+      {SPORTS.map((k) => (
+        <Link key={k} href={k === "padel" ? "/leaderboard" : `/leaderboard?sport=${k}`} role="tab" aria-selected={sport === k}
+          className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
+            sport === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
+          {SPORT_LABEL[k]}
+        </Link>
+      ))}
+    </div>
+  );
 }
 
 // ── while ratings are hidden: ranked by results ─────────────────────────────
@@ -20,7 +39,7 @@ const GROUPS = [
   { key: "all", label: "All players" },
 ] as const;
 
-async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
+async function ResultsBoard({ searchParams, sport }: PageProps<"/leaderboard"> & { sport: Sport }) {
   const sp = await searchParams;
   // old links used ?d=MD / ?d=WD
   const raw = sp.g ?? (sp.d === "WD" ? "F" : sp.d === "MD" ? "M" : undefined);
@@ -28,9 +47,9 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
   const supabase = await createClient();
   const [{ data }, { count }] = await Promise.all([
-    supabase.rpc("player_results", { p_sport: "padel" }),
+    supabase.rpc("player_results", { p_sport: sport }),
     supabase.from("matches").select("id, tournaments!inner(sport, is_test)", { count: "exact", head: true })
-      .eq("status", "final").eq("tournaments.sport", "padel").eq("tournaments.is_test", false),
+      .eq("status", "final").eq("tournaments.sport", sport).eq("tournaments.is_test", false),
   ]);
   const table = resultTableFromTotals((data ?? []) as ResultTotals[]);
   const ranked = table.filter((r) => g === "all" || r.gender === g);
@@ -40,12 +59,13 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Leaderboard" sub={matches ? `Ranked by matches won across ${plural(matches, "padel match", "padel matches")}` : undefined} />
+      <PageHeader title="Leaderboard" sub={matches ? `Ranked by matches won across ${plural(matches, `${SPORT_LABEL[sport]} match`, `${SPORT_LABEL[sport]} matches`)}` : undefined} />
 
       <div className="flex flex-wrap items-center gap-3">
+        <SportTabs sport={sport} />
         <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Players">
           {GROUPS.map((x) => (
-            <Link key={x.key} href={`/leaderboard?g=${x.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={g === x.key}
+            <Link key={x.key} href={`/leaderboard?${sport !== "padel" ? `sport=${sport}&` : ""}g=${x.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={g === x.key}
               className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
                 g === x.key ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
               {x.label}
@@ -53,10 +73,15 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
           ))}
         </div>
         <form className="min-w-56 flex-1" action="/leaderboard">
+          {sport !== "padel" && <input type="hidden" name="sport" value={sport} />}
           <input type="hidden" name="g" value={g} />
           <input name="q" defaultValue={q} placeholder="Search players" className={inputCls} aria-label="Search players" />
         </form>
       </div>
+
+      {sport !== "padel" && (
+        <p className="text-sm text-ink-2">PULSE ratings are padel only. {SPORT_LABEL[sport]} is ranked by matches won.</p>
+      )}
 
       {!q && ranked.length >= 3 && <Podium rows={ranked.slice(0, 3)} />}
 
@@ -78,7 +103,7 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
             </tbody>
           </table>
         </Card>
-      ) : <Empty title={q ? `No players match “${q}”` : "No results yet"}>{q ? undefined : "Players appear here after their first finished match."}</Empty>}
+      ) : <Empty title={q ? `No players match “${q}”` : `No ${SPORT_LABEL[sport]} results yet`}>{q ? undefined : "Players appear here after their first finished match."}</Empty>}
 
       <p className="text-xs text-ink-3">
         Walkovers don&apos;t count. <Link href="/about#ratings" className="underline">About the rating</Link>
@@ -133,6 +158,7 @@ type Row = {
 
 // Each level was rated in its own draw, so ratings only compare within a level.
 const LEVELS = ["Advanced", "Intermediate", "Beginner"] as const;
+const LEVEL_DB = { Advanced: "pro", Intermediate: "medium", Beginner: "beginner" } as const;
 
 // A player has ONE rating (not one per division), so the board splits men and women;
 // Mixed and Open tabs would only repeat them. Old ?d=XD / ?d=OD links open Men's.
@@ -169,7 +195,7 @@ async function RatingBoard({ searchParams }: PageProps<"/leaderboard">) {
     query,
     supabase.from("rating_runs").select("finished_at, components, n_matches").eq("status", "done").eq("published", true)
       .order("id", { ascending: false }).limit(1).maybeSingle(),
-    supabase.rpc("player_results", { p_sport: "padel" }),
+    supabase.rpc("player_results_by_level", { p_level: LEVEL_DB[lv] }),
   ]);
   const rows = (data ?? []) as unknown as Row[];
   const record = new Map(resultTableFromTotals((results ?? []) as ResultTotals[]).map((r) => [r.id, r]));
@@ -196,6 +222,7 @@ async function RatingBoard({ searchParams }: PageProps<"/leaderboard">) {
       <PageHeader title="Leaderboard" sub={run ? `Updated ${fmtDate(run.finished_at)} · ${plural(run.n_matches ?? 0, "rated match", "rated matches")}` : undefined} />
 
       <div className="flex flex-wrap items-center gap-3">
+        <SportTabs sport="padel" />
         <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Players">
           {GENDER_TABS.map((x) => (
             <Link key={x.d} href={`/leaderboard?d=${x.d}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={d === x.d}

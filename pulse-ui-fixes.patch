@@ -1,0 +1,693 @@
+diff --git a/supabase/migrations/20261207000100_leaderboard_level_results.sql b/supabase/migrations/20261207000100_leaderboard_level_results.sql
+new file mode 100644
+index 0000000..87dec00
+--- /dev/null
++++ b/supabase/migrations/20261207000100_leaderboard_level_results.sql
+@@ -0,0 +1,41 @@
++-- Win-loss record of a player inside ONE level (Advanced / Intermediate / Beginner).
++--
++-- The rating board ranks players per level, but the W-L shown next to each rating
++-- came from player_results(), which adds up every match a player ever played. A
++-- player who entered Advanced and also played another level therefore showed a
++-- record that did not match the level they are ranked in (for example an Advanced
++-- finalist listed with 10 matches after 5 Advanced matches). This counts only the
++-- matches played in categories of the given level, in recognised events, the same
++-- matches the rating is built from.
++
++create function public.player_results_by_level(p_level public.level)
++returns table (player_id text, full_name text, gender text, played int, won int, lost int, games_for int, games_against int)
++language sql stable security definer set search_path = ''
++as $$
++  with m as (
++    select mt.winner,
++           (select coalesce(sum((s ->> 0)::int), 0) from jsonb_array_elements(mt.sets) s) as ga,
++           (select coalesce(sum((s ->> 1)::int), 0) from jsonb_array_elements(mt.sets) s) as gb,
++           mt.a1, mt.a2, mt.b1, mt.b2
++      from public.matches mt
++      join public.tournaments t on t.id = mt.tournament_id
++      join public.tournament_categories c on c.id = mt.category_id
++     where mt.status = 'final' and t.sport = 'padel' and not t.is_test and t.recognised
++       and c.level = p_level
++       and mt.winner is not null and mt.result not in ('walkover', 'cancelled')
++  ),
++  sides as (
++    select public.resolve_player(x.p) as pid, (m.winner = 'a') as won, m.ga as gf, m.gb as gg
++      from m cross join lateral (values (m.a1), (m.a2)) x(p) where x.p is not null
++    union all
++    select public.resolve_player(x.p), (m.winner = 'b'), m.gb, m.ga
++      from m cross join lateral (values (m.b1), (m.b2)) x(p) where x.p is not null
++  )
++  select s.pid, p.full_name, p.gender::text, count(*)::int, count(*) filter (where s.won)::int,
++         count(*) filter (where not s.won)::int, sum(s.gf)::int, sum(s.gg)::int
++    from sides s join public.players p on p.id = s.pid
++   where p.removed_at is null
++   group by s.pid, p.full_name, p.gender
++$$;
++revoke execute on function public.player_results_by_level(public.level) from public;
++grant execute on function public.player_results_by_level(public.level) to anon, authenticated;
+diff --git a/supabase/migrations/20261207000200_security_hardening.sql b/supabase/migrations/20261207000200_security_hardening.sql
+new file mode 100644
+index 0000000..1bda5e5
+--- /dev/null
++++ b/supabase/migrations/20261207000200_security_hardening.sql
+@@ -0,0 +1,29 @@
++-- Security hardening (7 Dec 2026 review). Additive and safe to re-run on live data.
++--
++-- 1. player_level_floors was readable by anyone, signed in or not. It holds the
++--    admin who set a floor and the admin's written reason ("possible sandbagger",
++--    "known strong player"), which is private moderation notes about named people.
++--    The public level comes from player_levels (still public); the floor and its
++--    reason are admin-only. No web page reads this table: admins use the RPCs.
++--
++-- 2. rating_runs was readable by anyone. It holds the requesting admin's account
++--    id, free-text reasons and raw error messages from the rating job. The public
++--    pages only ever use published runs (the leaderboard filters on published, and
++--    current_run_id only looks at published runs), so the public sees those and
++--    admins see everything.
++--
++-- 3. food_places.website and maps_url took any text. A link is rendered as a
++--    clickable address, so a value like javascript:... must never be stored.
++--    NOT VALID: checks every new or changed row without failing on old rows.
++
++drop policy "public floors" on public.player_level_floors;
++create policy "admins read floors" on public.player_level_floors
++  for select using (public.is_admin());
++
++drop policy "public runs" on public.rating_runs;
++create policy "published runs, or admins" on public.rating_runs
++  for select using (published or public.is_admin());
++
++alter table public.food_places
++  add constraint food_places_website_scheme check (website is null or website ~* '^https?://') not valid,
++  add constraint food_places_maps_scheme check (maps_url is null or maps_url ~* '^https?://') not valid;
+diff --git a/supabase/tests/database/24_leaderboard_security.test.sql b/supabase/tests/database/24_leaderboard_security.test.sql
+new file mode 100644
+index 0000000..e7057cd
+--- /dev/null
++++ b/supabase/tests/database/24_leaderboard_security.test.sql
+@@ -0,0 +1,88 @@
++-- 20261207000100 (level-scoped records) and 20261207000200 (security hardening).
++begin;
++create extension if not exists pgtap with schema extensions;
++select no_plan();
++
++insert into auth.users (id, email, email_confirmed_at, aud, role) values
++  ('00000000-0000-0000-0000-0000000024a0', 'admin24@pgtap.test', now(), 'authenticated', 'authenticated'),
++  ('00000000-0000-0000-0000-0000000024b0', 'host24@pgtap.test', now(), 'authenticated', 'authenticated'),
++  ('00000000-0000-0000-0000-0000000024c1', 'player24@pgtap.test', now(), 'authenticated', 'authenticated');
++insert into public.admins (email) values ('admin24@pgtap.test');
++insert into public.players (id, full_name, gender) values
++  ('X1', 'Xavier One', 'M'), ('X2', 'Xavier Two', 'M'), ('X3', 'Xavier Three', 'M'), ('X4', 'Xavier Four', 'M'),
++  ('X5', 'Xavier Five', 'M'), ('X6', 'Xavier Six', 'M');
++-- Supabase grants these by default; state it so the test checks row-level security, not grants.
++grant select on public.player_level_floors, public.rating_runs, public.food_places to anon, authenticated;
++create function pg_temp.as_(uuid) returns void language sql as $$
++  select set_config('request.jwt.claims', json_build_object('sub', $1, 'role', 'authenticated')::text, true) $$;
++
++-- X1 plays Advanced (loses) and Intermediate (wins) in one recognised event, plus a walkover and
++-- a match in an event that does not count toward ratings.
++insert into public.tournaments (id, name, starts_on, ends_on, host_user, status, recognised) values
++  ('24000000-0000-0000-0000-000000000001', 'Rated 24', current_date, current_date, '00000000-0000-0000-0000-0000000024b0', 'submitted', true),
++  ('24000000-0000-0000-0000-000000000002', 'Unrated 24', current_date, current_date, '00000000-0000-0000-0000-0000000024b0', 'submitted', false);
++insert into public.tournament_categories (id, tournament_id, division, level, max_teams) values
++  ('24000000-0000-0000-0000-0000000000a1', '24000000-0000-0000-0000-000000000001', 'MD', 'pro', 8),
++  ('24000000-0000-0000-0000-0000000000a2', '24000000-0000-0000-0000-000000000001', 'MD', 'medium', 8),
++  ('24000000-0000-0000-0000-0000000000a3', '24000000-0000-0000-0000-000000000002', 'MD', 'pro', 8);
++insert into public.matches (tournament_id, category_id, played_on, a1, a2, b1, b2, status, games_a, games_b, sets, winner) values
++  ('24000000-0000-0000-0000-000000000001', '24000000-0000-0000-0000-0000000000a1', current_date, 'X1', 'X2', 'X3', 'X4', 'final', 4, 12, '[[2,6],[2,6]]', 'b'),
++  ('24000000-0000-0000-0000-000000000001', '24000000-0000-0000-0000-0000000000a2', current_date, 'X1', 'X5', 'X3', 'X6', 'final', 12, 6, '[[6,3],[6,3]]', 'a'),
++  ('24000000-0000-0000-0000-000000000001', '24000000-0000-0000-0000-0000000000a1', current_date, 'X1', 'X2', 'X5', 'X6', 'final', 0, 0, '[]', 'a'),
++  ('24000000-0000-0000-0000-000000000002', '24000000-0000-0000-0000-0000000000a3', current_date, 'X1', 'X2', 'X3', 'X4', 'final', 12, 0, '[[6,0],[6,0]]', 'a');
++update public.matches set result = 'walkover' where games_a = 0 and games_b = 0;
++
++-- ── 1. records are counted inside one level ──────────────────────────────
++select is((select won || '-' || lost from public.player_results('padel') where player_id = 'X1'), '2-1',
++  'player_results adds every level together (unchanged)');
++select is((select won || '-' || lost || ' ' || games_for || '-' || games_against from public.player_results_by_level('pro') where player_id = 'X1'), '0-1 4-12',
++  'Advanced record: only the Advanced match, not the walkover or the unrated event');
++select is((select won || '-' || lost || ' ' || games_for || '-' || games_against from public.player_results_by_level('medium') where player_id = 'X1'), '1-0 12-6',
++  'Intermediate record: only the Intermediate match');
++select is((select count(*)::int from public.player_results_by_level('beginner')), 0, 'a level nobody played is empty');
++select is((select count(*)::int from public.player_results_by_level('pro') where player_id = 'X4'), 1, 'the other Advanced players are listed');
++set local role anon;
++select lives_ok($$select * from public.player_results_by_level('pro')$$, 'the public leaderboard can read it');
++reset role;
++
++-- ── 2. admin notes about players are not public ──────────────────────────
++insert into public.player_level_floors (player_id, division, floor, set_by, reason)
++  values ('X1', 'MD', 'pro', '00000000-0000-0000-0000-0000000024a0', 'known strong player, entered Beginner');
++select set_config('request.jwt.claims', '{}', true);
++set local role anon;
++select is((select count(*)::int from public.player_level_floors), 0, 'the public cannot read level floors or their reasons');
++reset role;
++set local role authenticated;
++select pg_temp.as_('00000000-0000-0000-0000-0000000024c1');
++select is((select count(*)::int from public.player_level_floors), 0, 'nor can a signed-in player');
++select pg_temp.as_('00000000-0000-0000-0000-0000000024a0');
++select is((select count(*)::int from public.player_level_floors), 1, 'the admin can');
++reset role;
++
++-- ── 3. unpublished rating runs are not public ────────────────────────────
++insert into public.rating_runs (status, published, error, reason) values
++  ('done', true, null, 'published run'),
++  ('done', false, 'internal stack trace', 'draft run');
++select set_config('request.jwt.claims', '{}', true);
++set local role anon;
++select is((select count(*)::int from public.rating_runs where reason in ('published run','draft run')), 1, 'the public sees only the published run');
++select is((select count(*)::int from public.rating_runs where error = 'internal stack trace'), 0, 'and no internal error text');
++reset role;
++set local role authenticated;
++select pg_temp.as_('00000000-0000-0000-0000-0000000024c1');
++select is((select count(*)::int from public.rating_runs where reason in ('published run','draft run')), 1, 'a signed-in player sees only the published run');
++select pg_temp.as_('00000000-0000-0000-0000-0000000024a0');
++select is((select count(*)::int from public.rating_runs where reason in ('published run','draft run')), 2, 'the admin sees every run');
++reset role;
++select ok((select run_id from public.current_run_id) is not null, 'the latest published run is still found');
++
++-- ── 4. stored links must be web links ────────────────────────────────────
++select throws_ok($$insert into public.food_places (name, website) values ('Bad site', 'javascript:alert(1)')$$, '23514', null,
++  'a javascript: website is refused');
++select throws_ok($$insert into public.food_places (name, maps_url) values ('Bad map', 'data:text/html,hi')$$, '23514', null,
++  'a data: map link is refused');
++select lives_ok($$insert into public.food_places (name, website, maps_url) values ('Good cafe', 'https://cafe.example', 'https://maps.example/x')$$,
++  'a normal web link is accepted');
++
++select finish();
++rollback;
+diff --git a/web/next.config.ts b/web/next.config.ts
+index f9eb790..b16e137 100644
+--- a/web/next.config.ts
++++ b/web/next.config.ts
+@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
+         { key: "X-Content-Type-Options", value: "nosniff" },
+         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+         { key: "X-Frame-Options", value: "DENY" },
++        { key: "Content-Security-Policy", value: "base-uri 'self'; object-src 'none'; frame-ancestors 'none'" },
+         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+       ],
+     }];
+diff --git a/web/src/app/api/host/checkout/route.ts b/web/src/app/api/host/checkout/route.ts
+index c07a7eb..ff141c7 100644
+--- a/web/src/app/api/host/checkout/route.ts
++++ b/web/src/app/api/host/checkout/route.ts
+@@ -13,6 +13,11 @@ import { createClient } from "@/lib/supabase/server";
+  * details are still saved and an admin can "Mark paid" from /admin/hosts.
+  */
+ export async function POST(request: Request) {
++  // Browser form posts only: refuse requests that come from another site.
++  const origin = request.headers.get("origin");
++  if (origin && origin !== originOf(request) && new URL(origin).host !== new URL(request.url).host) {
++    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
++  }
+   let b: Record<string, unknown>;
+   try { b = await request.json(); } catch { return NextResponse.json({ error: "Bad request." }, { status: 400 }); }
+   const str = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");
+diff --git a/web/src/app/api/matches/[id]/route.ts b/web/src/app/api/matches/[id]/route.ts
+index 830ae24..ca9ef83 100644
+--- a/web/src/app/api/matches/[id]/route.ts
++++ b/web/src/app/api/matches/[id]/route.ts
+@@ -2,9 +2,15 @@ import { NextResponse } from "next/server";
+ import { MATCH_SELECT } from "@/lib/queries";
+ import { createPublicClient, LIVE_CACHE_HEADERS } from "@/lib/supabase/public";
+ 
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
++
+ export async function GET(_req: Request, ctx: RouteContext<"/api/matches/[id]">) {
+   const { id } = await ctx.params;
++  if (!UUID.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+   const { data, error } = await createPublicClient().from("matches").select(MATCH_SELECT).eq("id", id);
+-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
++  if (error) {
++    console.error("api error", error.message);
++    return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
++  }
+   return NextResponse.json(data ?? [], { headers: LIVE_CACHE_HEADERS });
+ }
+diff --git a/web/src/app/api/matches/route.ts b/web/src/app/api/matches/route.ts
+index f7a28c1..5563689 100644
+--- a/web/src/app/api/matches/route.ts
++++ b/web/src/app/api/matches/route.ts
+@@ -7,6 +7,9 @@ export async function GET(req: Request) {
+   const status = new URL(req.url).searchParams.get("status");
+   if (status !== "live") return NextResponse.json({ error: "only ?status=live is supported" }, { status: 400 });
+   const { data, error } = await createPublicClient().from("matches").select(MATCH_SELECT).eq("status", "live").limit(200);
+-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
++  if (error) {
++    console.error("api error", error.message);
++    return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
++  }
+   return NextResponse.json(data ?? [], { headers: LIVE_CACHE_HEADERS });
+ }
+diff --git a/web/src/app/api/tournaments/[id]/matches/route.ts b/web/src/app/api/tournaments/[id]/matches/route.ts
+index 8fcb83f..268415e 100644
+--- a/web/src/app/api/tournaments/[id]/matches/route.ts
++++ b/web/src/app/api/tournaments/[id]/matches/route.ts
+@@ -4,10 +4,16 @@ import { createPublicClient, LIVE_CACHE_HEADERS } from "@/lib/supabase/public";
+ 
+ /** Every match of a tournament: first load for live screens, and their
+  *  fallback when the live connection drops. Public and CDN-cached. */
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
++
+ export async function GET(_req: Request, ctx: RouteContext<"/api/tournaments/[id]/matches">) {
+   const { id } = await ctx.params;
++  if (!UUID.test(id)) return NextResponse.json({ error: "Not found." }, { status: 404 });
+   const { data, error } = await createPublicClient().from("matches").select(MATCH_SELECT)
+     .eq("tournament_id", id).limit(1000);
+-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
++  if (error) {
++    console.error("api error", error.message);
++    return NextResponse.json({ error: "Something went wrong." }, { status: 500 });
++  }
+   return NextResponse.json(data ?? [], { headers: LIVE_CACHE_HEADERS });
+ }
+diff --git a/web/src/app/dev/login/route.ts b/web/src/app/dev/login/route.ts
+index fade0c3..3bb6ea4 100644
+--- a/web/src/app/dev/login/route.ts
++++ b/web/src/app/dev/login/route.ts
+@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
+  * which must never be set in production.
+  */
+ export async function GET(request: Request) {
+-  if (process.env.NEXT_PUBLIC_DEV_LOGIN !== "true") {
++  if (process.env.NEXT_PUBLIC_DEV_LOGIN !== "true" || process.env.VERCEL) {
+     return new NextResponse("Not found", { status: 404 });
+   }
+   const url = new URL(request.url);
+@@ -22,6 +22,6 @@ export async function GET(request: Request) {
+   const supabase = await createClient();
+   await supabase.auth.signOut();
+   const { error } = await supabase.auth.signInWithPassword({ email: `${as}@pulse.test`, password: "pulse-dev-123" });
+-  if (error) return new NextResponse(`Test sign-in failed: ${error.message}`, { status: 400 });
++  if (error) return new NextResponse("Test sign-in failed.", { status: 400 });
+   return NextResponse.redirect(new URL(next, originOf(request)));
+ }
+diff --git a/web/src/app/leaderboard/page.tsx b/web/src/app/leaderboard/page.tsx
+index b54e71f..df804bf 100644
+--- a/web/src/app/leaderboard/page.tsx
++++ b/web/src/app/leaderboard/page.tsx
+@@ -5,12 +5,31 @@ import {
+   type Division, fmtDate, fmtRating, type Level, plural, ratingRange, SEEDABLE_SD,
+ } from "@/lib/format";
+ import { type ResultRow, type ResultTotals, resultTableFromTotals } from "@/lib/results";
++import { asSport, type Sport, SPORT_LABEL, SPORTS } from "@/lib/sports";
+ import { createClient } from "@/lib/supabase/server";
+ 
+ export const metadata = { title: "Leaderboard" };
+ 
+ export default async function LeaderboardPage(props: PageProps<"/leaderboard">) {
+-  return RATINGS_PUBLIC ? <RatingBoard {...props} /> : <ResultsBoard {...props} />;
++  const sp = await props.searchParams;
++  const sport = asSport(sp.sport) ?? "padel";
++  // only padel has a PULSE rating; pickleball and badminton are ranked by results
++  return sport === "padel" && RATINGS_PUBLIC ? <RatingBoard {...props} /> : <ResultsBoard {...props} sport={sport} />;
++}
++
++/** Padel / Pickleball / Badminton switch, shared by every board. Padel is the default, so it needs no parameter. */
++function SportTabs({ sport }: { sport: Sport }) {
++  return (
++    <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
++      {SPORTS.map((k) => (
++        <Link key={k} href={k === "padel" ? "/leaderboard" : `/leaderboard?sport=${k}`} role="tab" aria-selected={sport === k}
++          className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
++            sport === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
++          {SPORT_LABEL[k]}
++        </Link>
++      ))}
++    </div>
++  );
+ }
+ 
+ // ── while ratings are hidden: ranked by results ─────────────────────────────
+@@ -20,7 +39,7 @@ const GROUPS = [
+   { key: "all", label: "All players" },
+ ] as const;
+ 
+-async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
++async function ResultsBoard({ searchParams, sport }: PageProps<"/leaderboard"> & { sport: Sport }) {
+   const sp = await searchParams;
+   // old links used ?d=MD / ?d=WD
+   const raw = sp.g ?? (sp.d === "WD" ? "F" : sp.d === "MD" ? "M" : undefined);
+@@ -28,9 +47,9 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
+   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
+   const supabase = await createClient();
+   const [{ data }, { count }] = await Promise.all([
+-    supabase.rpc("player_results", { p_sport: "padel" }),
++    supabase.rpc("player_results", { p_sport: sport }),
+     supabase.from("matches").select("id, tournaments!inner(sport, is_test)", { count: "exact", head: true })
+-      .eq("status", "final").eq("tournaments.sport", "padel").eq("tournaments.is_test", false),
++      .eq("status", "final").eq("tournaments.sport", sport).eq("tournaments.is_test", false),
+   ]);
+   const table = resultTableFromTotals((data ?? []) as ResultTotals[]);
+   const ranked = table.filter((r) => g === "all" || r.gender === g);
+@@ -40,12 +59,13 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
+ 
+   return (
+     <div className="space-y-6">
+-      <PageHeader title="Leaderboard" sub={matches ? `Ranked by matches won across ${plural(matches, "padel match", "padel matches")}` : undefined} />
++      <PageHeader title="Leaderboard" sub={matches ? `Ranked by matches won across ${plural(matches, `${SPORT_LABEL[sport]} match`, `${SPORT_LABEL[sport]} matches`)}` : undefined} />
+ 
+       <div className="flex flex-wrap items-center gap-3">
++        <SportTabs sport={sport} />
+         <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Players">
+           {GROUPS.map((x) => (
+-            <Link key={x.key} href={`/leaderboard?g=${x.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={g === x.key}
++            <Link key={x.key} href={`/leaderboard?${sport !== "padel" ? `sport=${sport}&` : ""}g=${x.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={g === x.key}
+               className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
+                 g === x.key ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
+               {x.label}
+@@ -53,11 +73,16 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
+           ))}
+         </div>
+         <form className="min-w-56 flex-1" action="/leaderboard">
++          {sport !== "padel" && <input type="hidden" name="sport" value={sport} />}
+           <input type="hidden" name="g" value={g} />
+           <input name="q" defaultValue={q} placeholder="Search players" className={inputCls} aria-label="Search players" />
+         </form>
+       </div>
+ 
++      {sport !== "padel" && (
++        <p className="text-sm text-ink-2">PULSE ratings are padel only. {SPORT_LABEL[sport]} is ranked by matches won.</p>
++      )}
++
+       {!q && ranked.length >= 3 && <Podium rows={ranked.slice(0, 3)} />}
+ 
+       {shown.length ? (shown.length > 3 || q || ranked.length < 3) && (
+@@ -78,7 +103,7 @@ async function ResultsBoard({ searchParams }: PageProps<"/leaderboard">) {
+             </tbody>
+           </table>
+         </Card>
+-      ) : <Empty title={q ? `No players match “${q}”` : "No results yet"}>{q ? undefined : "Players appear here after their first finished match."}</Empty>}
++      ) : <Empty title={q ? `No players match “${q}”` : `No ${SPORT_LABEL[sport]} results yet`}>{q ? undefined : "Players appear here after their first finished match."}</Empty>}
+ 
+       <p className="text-xs text-ink-3">
+         Walkovers don&apos;t count. <Link href="/about#ratings" className="underline">About the rating</Link>
+@@ -133,6 +158,7 @@ type Row = {
+ 
+ // Each level was rated in its own draw, so ratings only compare within a level.
+ const LEVELS = ["Advanced", "Intermediate", "Beginner"] as const;
++const LEVEL_DB = { Advanced: "pro", Intermediate: "medium", Beginner: "beginner" } as const;
+ 
+ // A player has ONE rating (not one per division), so the board splits men and women;
+ // Mixed and Open tabs would only repeat them. Old ?d=XD / ?d=OD links open Men's.
+@@ -169,7 +195,7 @@ async function RatingBoard({ searchParams }: PageProps<"/leaderboard">) {
+     query,
+     supabase.from("rating_runs").select("finished_at, components, n_matches").eq("status", "done").eq("published", true)
+       .order("id", { ascending: false }).limit(1).maybeSingle(),
+-    supabase.rpc("player_results", { p_sport: "padel" }),
++    supabase.rpc("player_results_by_level", { p_level: LEVEL_DB[lv] }),
+   ]);
+   const rows = (data ?? []) as unknown as Row[];
+   const record = new Map(resultTableFromTotals((results ?? []) as ResultTotals[]).map((r) => [r.id, r]));
+@@ -196,6 +222,7 @@ async function RatingBoard({ searchParams }: PageProps<"/leaderboard">) {
+       <PageHeader title="Leaderboard" sub={run ? `Updated ${fmtDate(run.finished_at)} · ${plural(run.n_matches ?? 0, "rated match", "rated matches")}` : undefined} />
+ 
+       <div className="flex flex-wrap items-center gap-3">
++        <SportTabs sport="padel" />
+         <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Players">
+           {GENDER_TABS.map((x) => (
+             <Link key={x.d} href={`/leaderboard?d=${x.d}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={d === x.d}
+diff --git a/web/src/app/page.tsx b/web/src/app/page.tsx
+index a8ddd34..7e52e45 100644
+--- a/web/src/app/page.tsx
++++ b/web/src/app/page.tsx
+@@ -2,29 +2,25 @@ import Link from "next/link";
+ import { LiveMatches } from "@/components/live-matches";
+ import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/components/tournament-card";
+ import {
+-  Avatar, ButtonLink, Card, CourtGraphic, Empty, Icon, ICONS, LiveBadge, Pill, Section, SectionLink, StatStrip,
++  ButtonLink, CourtGraphic, Icon, ICONS, LiveBadge, Pill, Section, StatStrip,
+ } from "@/components/ui";
+ import { getWhoami } from "@/lib/auth";
+-import { RATINGS_PUBLIC } from "@/lib/flags";
+-import { fmtDateRange, fmtRating, plural, STATUS_LABEL } from "@/lib/format";
++import { fmtDateRange, plural, STATUS_LABEL } from "@/lib/format";
++import { asSport, SPORT_LABEL, SPORTS } from "@/lib/sports";
+ import { MATCH_SELECT, type MatchRow } from "@/lib/queries";
+-import { type ResultRow, type ResultTotals, resultTableFromTotals } from "@/lib/results";
+ import { createClient } from "@/lib/supabase/server";
+ 
+-type TopRow = { id: string; name: string; value: string; sub: string };
+-
+-export default async function Home() {
++export default async function Home({ searchParams }: { searchParams: Promise<{ sport?: string }> }) {
++  const sport = asSport((await searchParams).sport);
+   const supabase = await createClient();
+   const me = await getWhoami();
+   const today = new Date().toISOString().slice(0, 10);
+ 
+-  const [live, liveEvents, upcoming, recent, players, played, events] = await Promise.all([
++  const [live, liveEvents, upcoming, players, played, events] = await Promise.all([
+     supabase.from("matches").select(MATCH_SELECT).eq("status", "live").limit(20),
+     supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("status", "live").eq("is_test", false).order("starts_on").limit(6),
+     supabase.from("tournaments").select(TOURNAMENT_SELECT).in("status", ["open", "closed"]).eq("is_test", false)
+-      .gte("ends_on", today).order("starts_on").limit(6),
+-    supabase.from("tournaments").select(TOURNAMENT_SELECT).in("status", ["completed", "submitted"]).eq("is_test", false)
+-      .order("starts_on", { ascending: false }).limit(4),
++      .gte("ends_on", today).order("starts_on").limit(1),
+     supabase.from("players").select("id", { count: "exact", head: true }).is("merged_into", null).is("removed_at", null),
+     supabase.from("matches").select("id", { count: "exact", head: true }).eq("status", "final"),
+     supabase.from("tournaments").select("id", { count: "exact", head: true }).in("status", ["live", "completed", "submitted"]).eq("is_test", false),
+@@ -40,9 +36,6 @@ export default async function Home() {
+   const upcomingRows = (upcoming.data ?? []) as TournamentRow[];
+   const featured = onNow[0] ?? upcomingRows[0] ?? null;
+ 
+-  const rated = RATINGS_PUBLIC;
+-  const [topMen, topWomen] = rated ? await topByRating(supabase) : await topByResults(supabase);
+-
+   return (
+     <div className="space-y-10 md:space-y-12">
+       {/* hero */}
+@@ -69,41 +62,22 @@ export default async function Home() {
+         { label: "Live now", value: <span className={(live.data?.length ?? 0) > 0 ? "text-live" : undefined}>{live.data?.length ?? 0}</span> },
+       ]} />
+ 
+-      {(live.data?.length ?? 0) > 0 && (
+-        <Section title="Live now" eyebrow={<span className="inline-flex items-center gap-1.5 text-live"><span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-live" />Updating live</span>}>
+-          <LiveMatches initial={(live.data ?? []) as unknown as MatchRow[]} scope={{ kind: "live" }} showTournament />
+-        </Section>
+-      )}
++      <Section title="Live now" eyebrow={<span className="inline-flex items-center gap-1.5 text-live"><span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-live" />Updates automatically</span>}>
++        <div className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
++          {([[null, "All sports"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
++            <Link key={label} href={k ? `/?sport=${k}` : "/"} scroll={false} role="tab" aria-selected={sport === k}
++              className={`inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition ${sport === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink"}`}>{label}</Link>
++          ))}
++        </div>
++        <LiveMatches key={sport ?? "all"} initial={(live.data ?? []) as unknown as MatchRow[]} scope={{ kind: "live" }} showTournament sport={sport}
++          empty={{ title: `No ${sport ? SPORT_LABEL[sport] + " " : ""}matches live right now`, body: "This list fills in by itself the moment a match starts. No need to refresh." }} />
++      </Section>
+ 
+       {onNow.length > 1 && (
+         <Section title="Happening now">
+           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{onNow.slice(1).map((t) => <TournamentCard key={t.id} t={t} />)}</div>
+         </Section>
+       )}
+-
+-      <Section title="Upcoming" action={<SectionLink href="/tournaments">All tournaments</SectionLink>}>
+-        {upcomingRows.length ? (
+-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+-            {upcomingRows.filter((t) => t.id !== featured?.id).map((t) => <TournamentCard key={t.id} t={t} />)}
+-            {upcomingRows.length === 1 && featured?.id === upcomingRows[0]!.id && (
+-              <p className="text-sm text-ink-2">The next event is featured above.</p>
+-            )}
+-          </div>
+-        ) : <Empty title="No events open for registration">New events appear here as soon as a host opens registration.</Empty>}
+-      </Section>
+-
+-      <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
+-        <TopList title="Top men" rows={topMen} href="/leaderboard?d=MD" rated={rated} />
+-        <TopList title="Top women" rows={topWomen} href="/leaderboard?d=WD" rated={rated} />
+-      </div>
+-
+-      {(recent.data?.length ?? 0) > 0 && (
+-        <Section title="Recent results" action={<SectionLink href="/tournaments?tab=past">All results</SectionLink>}>
+-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+-            {(recent.data as TournamentRow[]).map((t) => <TournamentCard key={t.id} t={t} />)}
+-          </div>
+-        </Section>
+-      )}
+     </div>
+   );
+ }
+@@ -131,50 +105,3 @@ function FeaturedEvent({ t, live }: { t: TournamentRow; live: boolean }) {
+     </Link>
+   );
+ }
+-
+-function TopList({ title, rows, href, rated }: { title: string; rows: TopRow[]; href: string; rated: boolean }) {
+-  return (
+-    <Section title={title}
+-      eyebrow={rated ? "PULSE rating" : "Most wins"}
+-      action={<SectionLink href={href}>Leaderboard</SectionLink>}>
+-      <Card className="divide-y divide-line">
+-        {rows.length ? rows.map((r, i) => (
+-          <Link key={r.id} href={`/players/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-surface-2">
+-            <span className={`score w-5 text-lg font-bold ${i < 3 ? "text-brand" : "text-ink-3"}`}>{i + 1}</span>
+-            <Avatar name={r.name} size={34} />
+-            <span className="min-w-0 flex-1">
+-              <span className="block truncate font-semibold">{r.name}</span>
+-              <span className="block text-xs text-ink-3">{r.sub}</span>
+-            </span>
+-            <span className="score text-xl font-bold">{r.value}</span>
+-          </Link>
+-        )) : <p className="px-4 py-6 text-sm text-ink-2">{rated ? "No ratings yet." : "Results show here after the first event."}</p>}
+-      </Card>
+-    </Section>
+-  );
+-}
+-
+-type Client = Awaited<ReturnType<typeof createClient>>;
+-
+-async function topByRating(supabase: Client): Promise<[TopRow[], TopRow[]]> {
+-  // levels are rated separately: each list shows the highest level that has rated players of that gender
+-  const { data } = await supabase.from("current_ratings")
+-    .select("player_id, rating, sd, n_matches, entry_category, players!player_ratings_player_id_fkey(full_name, gender)")
+-    .order("rating", { ascending: false }).limit(1000);
+-  type R = { player_id: string; rating: number; n_matches: number; entry_category: string | null; players: { full_name: string; gender: "M" | "F" } };
+-  const rows = (data ?? []) as unknown as R[];
+-  const top = (g: "M" | "F") => {
+-    const mine = rows.filter((r) => r.players?.gender === g);
+-    const level = ["Advanced", "Intermediate", "Beginner"].find((l) => mine.some((r) => r.entry_category === l));
+-    return mine.filter((r) => r.entry_category === level).slice(0, 5)
+-      .map((r): TopRow => ({ id: r.player_id, name: r.players.full_name, value: fmtRating(r.rating), sub: `${level} · ${plural(r.n_matches, "match", "matches")}` }));
+-  };
+-  return [top("M"), top("F")];
+-}
+-
+-async function topByResults(supabase: Client): Promise<[TopRow[], TopRow[]]> {
+-  const { data } = await supabase.rpc("player_results", { p_sport: "padel" });
+-  const table = resultTableFromTotals((data ?? []) as ResultTotals[]);
+-  const map = (r: ResultRow): TopRow => ({ id: r.id, name: r.name, value: String(r.won), sub: `${r.won}–${r.lost} · ${r.winPct}% won` });
+-  return [table.filter((r) => r.gender === "M").slice(0, 5).map(map), table.filter((r) => r.gender === "F").slice(0, 5).map(map)];
+-}
+diff --git a/web/src/app/tournaments/page.tsx b/web/src/app/tournaments/page.tsx
+index e2f414d..65db726 100644
+--- a/web/src/app/tournaments/page.tsx
++++ b/web/src/app/tournaments/page.tsx
+@@ -3,6 +3,7 @@ import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/compone
+ import { ButtonLink, cx, Empty, PageHeader } from "@/components/ui";
+ import { getWhoami } from "@/lib/auth";
+ import { createClient } from "@/lib/supabase/server";
++import { asSport, SPORT_LABEL, SPORTS } from "@/lib/sports";
+ 
+ export const metadata = { title: "Tournaments" };
+ 
+@@ -19,7 +20,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
+   const supabase = await createClient();
+   const today = new Date().toISOString().slice(0, 10);
+ 
+-  const sport = sp.sport === "padel" || sp.sport === "pickleball" || sp.sport === "badminton" ? sp.sport : null;
++  const sport = asSport(sp.sport);
+   let q = supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("is_test", false);
+   if (sport) q = q.eq("sport", sport);
+   if (tab === "upcoming") q = q.in("status", ["open", "closed"]).gte("ends_on", today).order("starts_on");
+@@ -33,6 +34,15 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
+       <PageHeader title="Tournaments"
+         action={me.is_host ? <ButtonLink href="/host/new">+ New tournament</ButtonLink> : undefined} />
+       <div className="flex flex-wrap items-center gap-3">
++        <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
++          {([[null, "All sports"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
++            <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} role="tab" aria-selected={sport === k}
++              className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
++                sport === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
++              {label}
++            </Link>
++          ))}
++        </div>
+         <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="When">
+           {TABS.map((t) => (
+             <Link key={t.key} href={`/tournaments?tab=${t.key}${sport ? `&sport=${sport}` : ""}`} role="tab" aria-selected={tab === t.key}
+@@ -43,20 +53,11 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
+             </Link>
+           ))}
+         </div>
+-        <div className="inline-flex rounded-xl border border-line bg-surface p-1" aria-label="Sport">
+-          {([[null, "All sports"], ["padel", "Padel"], ["pickleball", "Pickleball"], ["badminton", "Badminton"]] as const).map(([k, label]) => (
+-            <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} aria-current={sport === k ? "true" : undefined}
+-              className={cx("inline-flex min-h-9 items-center rounded-lg px-3.5 text-sm font-semibold transition",
+-                sport === k ? "bg-surface-2 text-ink" : "text-ink-3 hover:text-ink")}>
+-              {label}
+-            </Link>
+-          ))}
+-        </div>
+       </div>
+       {rows.length ? (
+         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rows.map((t) => <TournamentCard key={t.id} t={t} />)}</div>
+       ) : (
+-        <Empty title={tab === "live" ? "Nothing live right now" : tab === "past" ? "No past tournaments yet" : "No upcoming tournaments yet"}>
++        <Empty title={`${tab === "live" ? "Nothing live right now" : tab === "past" ? "No past tournaments yet" : "No upcoming tournaments yet"}${sport ? ` for ${SPORT_LABEL[sport]}` : ""}`}>
+           {tab === "upcoming" ? "Hosts publish events here when registration opens." : undefined}
+         </Empty>
+       )}
+diff --git a/web/src/components/live-matches.tsx b/web/src/components/live-matches.tsx
+index e338e06..a74b08b 100644
+--- a/web/src/components/live-matches.tsx
++++ b/web/src/components/live-matches.tsx
+@@ -8,15 +8,17 @@ import { type LiveScope, useLiveMatches } from "@/lib/use-live-matches";
+ const ORDER: Record<MatchRow["status"], number> = { live: 0, scheduled: 1, final: 2, voided: 3 };
+ 
+ /** A list of match cards kept current by pushed score updates. */
+-export function LiveMatches({ initial, scope, showTournament = false, empty, groupByRound = false }: {
++export function LiveMatches({ initial, scope, showTournament = false, empty, groupByRound = false, sport = null }: {
+   initial: MatchRow[];
+   scope: LiveScope;
+   showTournament?: boolean;
+   empty?: { title: string; body?: string };
+   groupByRound?: boolean;
++  /** Show only this sport (matches carry their tournament's sport). */
++  sport?: string | null;
+ }) {
+   const { rows } = useLiveMatches(initial, scope);
+-  const sorted = [...rows].sort((a, b) =>
++  const sorted = rows.filter((m) => !sport || m.tournaments?.sport === sport).sort((a, b) =>
+     ORDER[a.status] - ORDER[b.status] ||
+     (a.scheduled_at ?? a.played_on ?? "").localeCompare(b.scheduled_at ?? b.played_on ?? ""));
+ 
+diff --git a/web/src/lib/database.types.ts b/web/src/lib/database.types.ts
+index c8ecff3..7edff1a 100644
+--- a/web/src/lib/database.types.ts
++++ b/web/src/lib/database.types.ts
+@@ -1054,6 +1054,8 @@ isOneToOne: false
+ { Args: { "p_min_matches": number,"p_percentile": number,"p_min_group": number,"p_reason": string }; Returns: undefined },
+ "player_results":
+ { Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
++"player_results_by_level":
++{ Args: { "p_level": "beginner" | "medium" | "pro" }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
+ "dismiss_claim_candidates":
+ { Args: { "p_players": string[] }; Returns: undefined },
+ "admin_claims":
+diff --git a/web/src/lib/origin.ts b/web/src/lib/origin.ts
+index b0310b4..04f0d00 100644
+--- a/web/src/lib/origin.ts
++++ b/web/src/lib/origin.ts
+@@ -3,6 +3,8 @@
+  *  own hostname, which would bounce a signed-in visitor to an address where
+  *  their login cookie doesn't exist. */
+ export function originOf(request: Request): string {
++  const site = process.env.NEXT_PUBLIC_SITE_URL;
++  if (site && /^https?:\/\//.test(site)) return new URL(site).origin;
+   const h = request.headers;
+   const host = h.get("x-forwarded-host") ?? h.get("host");
+   if (!host) return new URL(request.url).origin;
+diff --git a/web/src/lib/queries.ts b/web/src/lib/queries.ts
+index 3b988cb..a0e6e6e 100644
+--- a/web/src/lib/queries.ts
++++ b/web/src/lib/queries.ts
+@@ -7,7 +7,7 @@ export const MATCH_SELECT = `
+   a1p:players!matches_a1_fkey(id, full_name), a2p:players!matches_a2_fkey(id, full_name),
+   b1p:players!matches_b1_fkey(id, full_name), b2p:players!matches_b2_fkey(id, full_name),
+   tournament_categories(division, level, scoring),
+-  tournaments(id, name)
++  tournaments(id, name, sport)
+ ` as const;
+ 
+ export interface PlayerRef { id: string; full_name: string }
+@@ -48,7 +48,7 @@ export interface MatchRow {
+   bracket_node: string | null;
+   a1p: PlayerRef; a2p: PlayerRef | null; b1p: PlayerRef; b2p: PlayerRef | null;   // a2p, b2p empty in singles
+   tournament_categories: { division: "MD" | "WD" | "XD" | "OD" | "MS" | "WS"; level: "beginner" | "medium" | "pro"; scoring: Scoring } | null;
+-  tournaments: { id: string; name: string } | null;
++  tournaments: { id: string; name: string; sport: string } | null;
+ }
+ 
+ export const SCORING_LABEL: Record<string, string> = {

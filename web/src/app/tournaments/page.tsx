@@ -3,6 +3,7 @@ import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/compone
 import { ButtonLink, cx, Empty, PageHeader } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { asSport, SPORT_LABEL, SPORTS } from "@/lib/sports";
 
 export const metadata = { title: "Tournaments" };
 
@@ -19,7 +20,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
   const supabase = await createClient();
   const today = new Date().toISOString().slice(0, 10);
 
-  const sport = sp.sport === "padel" || sp.sport === "pickleball" || sp.sport === "badminton" ? sp.sport : null;
+  const sport = asSport(sp.sport);
   let q = supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("is_test", false);
   if (sport) q = q.eq("sport", sport);
   if (tab === "upcoming") q = q.in("status", ["open", "closed"]).gte("ends_on", today).order("starts_on");
@@ -33,6 +34,15 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
       <PageHeader title="Tournaments"
         action={me.is_host ? <ButtonLink href="/host/new">+ New tournament</ButtonLink> : undefined} />
       <div className="flex flex-wrap items-center gap-3">
+        <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
+          {([[null, "All sports"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
+            <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} role="tab" aria-selected={sport === k}
+              className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
+                sport === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
+              {label}
+            </Link>
+          ))}
+        </div>
         <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="When">
           {TABS.map((t) => (
             <Link key={t.key} href={`/tournaments?tab=${t.key}${sport ? `&sport=${sport}` : ""}`} role="tab" aria-selected={tab === t.key}
@@ -43,20 +53,11 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
             </Link>
           ))}
         </div>
-        <div className="inline-flex rounded-xl border border-line bg-surface p-1" aria-label="Sport">
-          {([[null, "All sports"], ["padel", "Padel"], ["pickleball", "Pickleball"], ["badminton", "Badminton"]] as const).map(([k, label]) => (
-            <Link key={label} href={`/tournaments?tab=${tab}${k ? `&sport=${k}` : ""}`} aria-current={sport === k ? "true" : undefined}
-              className={cx("inline-flex min-h-9 items-center rounded-lg px-3.5 text-sm font-semibold transition",
-                sport === k ? "bg-surface-2 text-ink" : "text-ink-3 hover:text-ink")}>
-              {label}
-            </Link>
-          ))}
-        </div>
       </div>
       {rows.length ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rows.map((t) => <TournamentCard key={t.id} t={t} />)}</div>
       ) : (
-        <Empty title={tab === "live" ? "Nothing live right now" : tab === "past" ? "No past tournaments yet" : "No upcoming tournaments yet"}>
+        <Empty title={`${tab === "live" ? "Nothing live right now" : tab === "past" ? "No past tournaments yet" : "No upcoming tournaments yet"}${sport ? ` for ${SPORT_LABEL[sport]}` : ""}`}>
           {tab === "upcoming" ? "Hosts publish events here when registration opens." : undefined}
         </Empty>
       )}

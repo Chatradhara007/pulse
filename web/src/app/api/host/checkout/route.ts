@@ -13,6 +13,11 @@ import { createClient } from "@/lib/supabase/server";
  * details are still saved and an admin can "Mark paid" from /admin/hosts.
  */
 export async function POST(request: Request) {
+  // Browser form posts only: refuse requests that come from another site.
+  const origin = request.headers.get("origin");
+  if (origin && origin !== originOf(request) && new URL(origin).host !== new URL(request.url).host) {
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  }
   let b: Record<string, unknown>;
   try { b = await request.json(); } catch { return NextResponse.json({ error: "Bad request." }, { status: 400 }); }
   const str = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : "");

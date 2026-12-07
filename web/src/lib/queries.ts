@@ -7,7 +7,7 @@ export const MATCH_SELECT = `
   a1p:players!matches_a1_fkey(id, full_name), a2p:players!matches_a2_fkey(id, full_name),
   b1p:players!matches_b1_fkey(id, full_name), b2p:players!matches_b2_fkey(id, full_name),
   tournament_categories(division, level, scoring),
-  tournaments(id, name)
+  tournaments(id, name, sport)
 ` as const;
 
 export interface PlayerRef { id: string; full_name: string }
@@ -48,7 +48,7 @@ export interface MatchRow {
   bracket_node: string | null;
   a1p: PlayerRef; a2p: PlayerRef | null; b1p: PlayerRef; b2p: PlayerRef | null;   // a2p, b2p empty in singles
   tournament_categories: { division: "MD" | "WD" | "XD" | "OD" | "MS" | "WS"; level: "beginner" | "medium" | "pro"; scoring: Scoring } | null;
-  tournaments: { id: string; name: string } | null;
+  tournaments: { id: string; name: string; sport: string } | null;
 }
 
 export const SCORING_LABEL: Record<string, string> = {
