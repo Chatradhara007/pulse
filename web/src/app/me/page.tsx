@@ -39,7 +39,9 @@ export default async function MePage() {
     );
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const fortnightAgo = new Date(now.getTime() - 14 * 864e5).toISOString();
   const [player, rating, levels, incoming, myEntryIds, candidates, myClaim] = await Promise.all([
     supabase.from("players").select("id, full_name, city").eq("id", me.player_id).single(),
     supabase.from("current_ratings").select("rating, sd, n_matches, entry_category").eq("player_id", me.player_id).maybeSingle(),
@@ -54,14 +56,28 @@ export default async function MePage() {
   const claim = (myClaim.data ?? [])[0] ?? null;
 
   const ids = (myEntryIds.data ?? []).map((r) => r.entry_id);
-  const { data: entries } = ids.length
+  // Name every relationship: entries reaches tournaments and categories both directly and
+  // through entry_players, and an unnamed embed is ambiguous, which made this list silently empty.
+  const { data: entries, error: entriesError } = ids.length
     ? await supabase.from("entries")
-      .select("id, status, created_at, tournaments(id, name, starts_on, status), tournament_categories(division, level), entry_players(player_id, active, players(full_name)), partner_requests(status, to_player, expires_at)")
+      .select("id, status, created_at, tournaments!entries_tournament_id_fkey(id, name, starts_on, status), tournament_categories!entries_category_id_fkey(division, level), entry_players!entry_players_entry_id_fkey(player_id, active, players!entry_players_player_id_fkey(full_name)), partner_requests!partner_requests_entry_id_fkey(status, to_player, expires_at)")
       .in("id", ids)
-    : { data: [] };
+    : { data: [], error: null };
+  if (entriesError) console.error("my registrations", entriesError.message);
   const mine = ((entries ?? []) as unknown as MyEntry[])
     .filter((e) => e.tournaments.starts_on >= today || ["open", "closed", "live"].includes(e.tournaments.status))
     .sort((a, b) => a.tournaments.starts_on.localeCompare(b.tournaments.starts_on));
+  // Invites of mine that closed because the friend joined another team, while I can still re-register.
+  const { data: closedRows } = await supabase.from("partner_requests")
+    .select("id, responded_at, players!partner_requests_to_player_fkey(full_name), tournaments!partner_requests_tournament_id_fkey(id, name, status), tournament_categories!partner_requests_category_id_fkey(division, level)")
+    .eq("from_player", me.player_id).eq("closed_reason", "joined_other_team")
+    .gt("responded_at", fortnightAgo)
+    .order("responded_at", { ascending: false });
+  const entered = new Set(mine.map((e) => `${e.tournaments.id}:${e.tournament_categories.division}`));
+  const partnerGone = ((closedRows ?? []) as unknown as {
+    id: string; players: { full_name: string }; tournaments: { id: string; name: string; status: string };
+    tournament_categories: { division: Division; level: Level };
+  }[]).filter((x) => x.tournaments.status === "open" && !entered.has(`${x.tournaments.id}:${x.tournament_categories.division}`));
   const p = player.data!;
   const r = rating.data;
   const levelOf = new Map((levels.data ?? []).map((l) => [l.division as Division, l.level as Level | null]));
@@ -114,7 +130,13 @@ export default async function MePage() {
         </Section>
       )}
 
-      <Section title="My registrations" action={<Link href="/tournaments" className="text-sm font-semibold text-brand">Find tournaments</Link>}>
+      <Section className="scroll-mt-24" id="registrations" title="My registrations" action={<Link href="/tournaments" className="text-sm font-semibold text-brand">Find tournaments</Link>}>
+        {partnerGone.map((x) => (
+          <Notice key={x.id} tone="warn" title={`${x.players.full_name} joined another team`}>
+            <p>Your invite for {categoryLabel(x.tournament_categories.division, x.tournament_categories.level)} at {x.tournaments.name} was closed, so you&apos;re free to enter again.</p>
+            <Link href={`/tournaments/${x.tournaments.id}/register`} className="mt-1 inline-block font-semibold underline">Pick another partner</Link>
+          </Notice>
+        ))}
         {mine.length ? (
           <div className="space-y-3">
             {mine.map((e) => {

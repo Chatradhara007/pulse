@@ -18,7 +18,7 @@ export function RequestActions({ requestId, onDoneHref }: { requestId: string; o
     const { data, error } = await createClient().rpc("respond_partner_request", { p_request: requestId, p_accept: accept });
     setBusy(null);
     if (error) { setErr(error.message); return; }
-    setResult(data === "accepted" ? "You're registered! Confirmation emails are on their way." : "Declined. We've let them know.");
+    setResult(data === "accepted" ? "You're registered! You'll both see it in your notifications." : "Declined. We've let them know.");
     if (onDoneHref) router.push(onDoneHref);
     router.refresh();
   }

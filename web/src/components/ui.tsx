@@ -14,11 +14,11 @@ export function Card({ className, children, ...rest }: ComponentProps<"div">) {
   );
 }
 
-export function Section({ title, action, children, className, eyebrow }: {
-  title: ReactNode; action?: ReactNode; children: ReactNode; className?: string; eyebrow?: ReactNode;
+export function Section({ title, action, children, className, eyebrow, id }: {
+  id?: string; title: ReactNode; action?: ReactNode; children: ReactNode; className?: string; eyebrow?: ReactNode;
 }) {
   return (
-    <section className={cx("space-y-3.5", className)}>
+    <section id={id} className={cx("space-y-3.5", className)}>
       <div className="flex items-end justify-between gap-3">
         <div>
           {eyebrow && <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-3">{eyebrow}</p>}

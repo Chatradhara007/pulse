@@ -86,8 +86,8 @@ export function RegisterWizard({ tournamentId, categories: allCats, myGender, pi
     setDone(single
       ? `You're entered in ${categoryLabel(cat.division, cat.level)}. If it was full you're on the waiting list; check My registrations.`
       : mode === "random"
-      ? `You're in the random-teammate pool for ${categoryLabel(cat.division, cat.level)}. The host will pair you before the event, and you'll get an email.`
-      : `Request sent to ${partner!.full_name}. Your team is registered as soon as they accept, and you'll both get a confirmation email.`);
+      ? `You're in the random-teammate pool for ${categoryLabel(cat.division, cat.level)}. The host will pair you before the event, and you'll get a notification on PULSE.`
+      : `Request sent to ${partner!.full_name}. Your team is registered as soon as they accept. You'll both see it in your PULSE notifications.`);
     router.refresh();
   }
 
@@ -98,7 +98,7 @@ export function RegisterWizard({ tournamentId, categories: allCats, myGender, pi
         <p className="text-lg font-bold">{solo(cat) ? "You're registered" : mode === "random" ? "You're in the pool" : "Request sent"}</p>
         <p className="text-sm text-ink-2">{done}</p>
         <div className="flex justify-center gap-2">
-          <Link href="/me" className="font-semibold text-brand">My registrations</Link>
+          <Link href="/me#registrations" className="font-semibold text-brand">My registrations</Link>
           <span className="text-ink-3">·</span>
           <Link href={`/tournaments/${tournamentId}`} className="font-semibold text-brand">Back to tournament</Link>
         </div>
@@ -212,7 +212,7 @@ export function RegisterWizard({ tournamentId, categories: allCats, myGender, pi
 
           {mode === "random" && (
             <Notice tone="brand">
-              You join this category&apos;s random-teammate pool. When registration closes, the host pairs players{pickleball ? "" : " of similar rating"}, and you get an email with your partner&apos;s name.
+              You join this category&apos;s random-teammate pool. When registration closes, the host pairs players{pickleball ? "" : " of similar rating"}, and you get a notification with your partner&apos;s name.
             </Notice>
           )}
 
@@ -240,7 +240,7 @@ export function RegisterWizard({ tournamentId, categories: allCats, myGender, pi
           {solo(cat) && formats[cat.category_id] === "mexicano" && <p className="text-sm text-ink-2">Mexicano: partners are picked from the standings each round so games stay close.</p>}
           {solo(cat) && formats[cat.category_id] === "ladder" && <p className="text-sm text-ink-2">Ladder: you join at the bottom and challenge players above you over the coming weeks.</p>}
           {!solo(cat) && mode === "choose" && (
-            <p className="text-sm text-ink-2">{partner?.full_name} gets an email to accept. They have 48 hours. Your place is confirmed when they accept.</p>
+            <p className="text-sm text-ink-2">{partner?.full_name} gets a notification on PULSE to accept. They have 48 hours, so let them know to check. Your place is confirmed when they accept.</p>
           )}
           <div className="flex gap-2">
             <Button variant="secondary" onClick={() => setStep(solo(cat) ? 0 : 1)} disabled={busy}>Back</Button>

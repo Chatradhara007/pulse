@@ -480,15 +480,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"partner_requests": {
+                },"notifications": {
                   Row: {
-                    "category_id": string,"created_at": string,"entry_id": string,"expires_at": string,"from_player": string,"id": string,"responded_at": string | null,"status": Database["public"]['Enums']["request_status"],"to_player": string,"tournament_id": string
+                    "id": number,"player_id": string,"kind": string,"data": Json,"created_at": string,"read_at": string | null
                   }
                   Insert: {
-                    "category_id": string,"created_at"?: string,"entry_id": string,"expires_at"?: string,"from_player": string,"id"?: string,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"to_player": string,"tournament_id": string
+                    "id"?: number,"player_id": string,"kind": string,"data"?: Json,"created_at"?: string,"read_at"?: string | null
                   }
                   Update: {
-                    "category_id"?: string,"created_at"?: string,"entry_id"?: string,"expires_at"?: string,"from_player"?: string,"id"?: string,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"to_player"?: string,"tournament_id"?: string
+                    "id"?: number,"player_id"?: string,"kind"?: string,"data"?: Json,"created_at"?: string,"read_at"?: string | null
+                  }
+                  Relationships: []
+                },"partner_requests": {
+                  Row: {
+                    "category_id": string,"closed_reason": string | null,"created_at": string,"entry_id": string,"expires_at": string,"from_player": string,"id": string,"responded_at": string | null,"status": Database["public"]['Enums']["request_status"],"to_player": string,"tournament_id": string
+                  }
+                  Insert: {
+                    "category_id": string,"closed_reason"?: string | null,"created_at"?: string,"entry_id": string,"expires_at"?: string,"from_player": string,"id"?: string,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"to_player": string,"tournament_id": string
+                  }
+                  Update: {
+                    "category_id"?: string,"closed_reason"?: string | null,"created_at"?: string,"entry_id"?: string,"expires_at"?: string,"from_player"?: string,"id"?: string,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"to_player"?: string,"tournament_id"?: string
                   }
                   Relationships: [
                     {
@@ -1054,6 +1065,8 @@ isOneToOne: false
 { Args: { "p_min_matches": number,"p_percentile": number,"p_min_group": number,"p_reason": string }; Returns: undefined },
 "player_results":
 { Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
+"mark_notifications_read":
+{ Args: { "p_upto"?: number }; Returns: undefined },
 "player_results_by_level":
 { Args: { "p_level": "beginner" | "medium" | "pro" }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
 "dismiss_claim_candidates":

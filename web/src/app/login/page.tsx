@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <div className="mx-auto max-w-sm space-y-6 pt-6">
       <div className="space-y-2 text-center">
-        <span className="mx-auto block h-12 w-12 rounded-full bg-ball ring-4 ring-brand" aria-hidden />
+        <span className="mx-auto block h-12 w-12 rounded-full bg-ball shadow-[inset_-9px_-5px_0_rgba(13,15,17,0.25)]" aria-hidden />
         <h1 className="text-2xl font-extrabold tracking-tight">Sign in to PULSE</h1>
         <p className="text-sm text-ink-2">Browse freely. Sign in to register for tournaments, accept partner requests and see your history.</p>
       </div>

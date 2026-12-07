@@ -10,6 +10,18 @@ export const DIVISION_LABEL: Record<Division, string> = { MD: "Men's", WD: "Wome
 /** Padel divisions (pickleball adds singles: MS, WS). */
 export const DIVISIONS: Division[] = ["MD", "WD", "XD", "OD"];
 
+/** Who may enter a division: men's and women's are single-gender, Mixed and Open take anyone. */
+export const divisionAllows = (d: Division, gender: "M" | "F" | null | undefined) =>
+  !gender || (d === "MD" || d === "MS" ? gender === "M" : d === "WD" || d === "WS" ? gender === "F" : true);
+
+/** "Women only" / "Men only" when every category is for one gender, else null. */
+export function genderOnly(divisions: Division[]): "Women only" | "Men only" | null {
+  if (!divisions.length) return null;
+  if (divisions.every((d) => d === "WD" || d === "WS")) return "Women only";
+  if (divisions.every((d) => d === "MD" || d === "MS")) return "Men only";
+  return null;
+}
+
 export const levelLabel = (l: Level | null | undefined) => (l ? LEVEL_LABEL[l] : "Unrated");
 /** "Men's Advanced", "Mixed Intermediate"; Open categories (any gender) are just "Advanced". */
 export const categoryLabel = (d: Division, l: Level) => (d === "OD" ? LEVEL_LABEL[l] : `${DIVISION_LABEL[d]} ${LEVEL_LABEL[l]}`);

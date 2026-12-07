@@ -111,7 +111,7 @@ function PlanCard({ p, by, signedIn }: { p: Plan; by: (c: string) => Plan | unde
         {note && <p className="mt-1.5 text-xs text-ink-2 md:mt-2 md:text-sm">{note}</p>}
       </div>
 
-      <ButtonLink href={href} variant={featured ? "primary" : "secondary"} className="mt-5 min-h-10 w-full rounded-full text-sm font-bold md:mt-6 md:min-h-12 md:text-base">
+      <ButtonLink href={href} variant="primary" className="mt-5 min-h-10 w-full rounded-full text-sm font-bold md:mt-6 md:min-h-12 md:text-base">
         Choose {p.name}
       </ButtonLink>
 

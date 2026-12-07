@@ -1,0 +1,76 @@
+diff --git a/web/src/app/me/page.tsx b/web/src/app/me/page.tsx
+index 70327c1..4f2c473 100644
+--- a/web/src/app/me/page.tsx
++++ b/web/src/app/me/page.tsx
+@@ -54,11 +54,14 @@ export default async function MePage() {
+   const claim = (myClaim.data ?? [])[0] ?? null;
+ 
+   const ids = (myEntryIds.data ?? []).map((r) => r.entry_id);
+-  const { data: entries } = ids.length
++  // Name every relationship: entries reaches tournaments and categories both directly and
++  // through entry_players, and an unnamed embed is ambiguous, which made this list silently empty.
++  const { data: entries, error: entriesError } = ids.length
+     ? await supabase.from("entries")
+-      .select("id, status, created_at, tournaments(id, name, starts_on, status), tournament_categories(division, level), entry_players(player_id, active, players(full_name)), partner_requests(status, to_player, expires_at)")
++      .select("id, status, created_at, tournaments!entries_tournament_id_fkey(id, name, starts_on, status), tournament_categories!entries_category_id_fkey(division, level), entry_players!entry_players_entry_id_fkey(player_id, active, players!entry_players_player_id_fkey(full_name)), partner_requests!partner_requests_entry_id_fkey(status, to_player, expires_at)")
+       .in("id", ids)
+-    : { data: [] };
++    : { data: [], error: null };
++  if (entriesError) console.error("my registrations", entriesError.message);
+   const mine = ((entries ?? []) as unknown as MyEntry[])
+     .filter((e) => e.tournaments.starts_on >= today || ["open", "closed", "live"].includes(e.tournaments.status))
+     .sort((a, b) => a.tournaments.starts_on.localeCompare(b.tournaments.starts_on));
+@@ -114,7 +117,7 @@ export default async function MePage() {
+         </Section>
+       )}
+ 
+-      <Section title="My registrations" action={<Link href="/tournaments" className="text-sm font-semibold text-brand">Find tournaments</Link>}>
++      <Section className="scroll-mt-24" id="registrations" title="My registrations" action={<Link href="/tournaments" className="text-sm font-semibold text-brand">Find tournaments</Link>}>
+         {mine.length ? (
+           <div className="space-y-3">
+             {mine.map((e) => {
+diff --git a/web/src/app/tournaments/[id]/page.tsx b/web/src/app/tournaments/[id]/page.tsx
+index d844271..51a06e5 100644
+--- a/web/src/app/tournaments/[id]/page.tsx
++++ b/web/src/app/tournaments/[id]/page.tsx
+@@ -136,7 +136,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+               </p>
+             );
+           })}
+-          <Link href="/me" className="mt-1 inline-block font-semibold underline">Manage my registrations</Link>
++          <Link href="/me#registrations" className="mt-1 inline-block font-semibold underline">Manage my registrations</Link>
+         </Notice>
+       )}
+       {open && (
+diff --git a/web/src/app/tournaments/[id]/register/wizard.tsx b/web/src/app/tournaments/[id]/register/wizard.tsx
+index a777756..363c829 100644
+--- a/web/src/app/tournaments/[id]/register/wizard.tsx
++++ b/web/src/app/tournaments/[id]/register/wizard.tsx
+@@ -98,7 +98,7 @@ export function RegisterWizard({ tournamentId, categories: allCats, myGender, pi
+         <p className="text-lg font-bold">{solo(cat) ? "You're registered" : mode === "random" ? "You're in the pool" : "Request sent"}</p>
+         <p className="text-sm text-ink-2">{done}</p>
+         <div className="flex justify-center gap-2">
+-          <Link href="/me" className="font-semibold text-brand">My registrations</Link>
++          <Link href="/me#registrations" className="font-semibold text-brand">My registrations</Link>
+           <span className="text-ink-3">·</span>
+           <Link href={`/tournaments/${tournamentId}`} className="font-semibold text-brand">Back to tournament</Link>
+         </div>
+diff --git a/web/src/components/ui.tsx b/web/src/components/ui.tsx
+index cc72700..9c4f665 100644
+--- a/web/src/components/ui.tsx
++++ b/web/src/components/ui.tsx
+@@ -14,11 +14,11 @@ export function Card({ className, children, ...rest }: ComponentProps<"div">) {
+   );
+ }
+ 
+-export function Section({ title, action, children, className, eyebrow }: {
+-  title: ReactNode; action?: ReactNode; children: ReactNode; className?: string; eyebrow?: ReactNode;
++export function Section({ title, action, children, className, eyebrow, id }: {
++  id?: string; title: ReactNode; action?: ReactNode; children: ReactNode; className?: string; eyebrow?: ReactNode;
+ }) {
+   return (
+-    <section className={cx("space-y-3.5", className)}>
++    <section id={id} className={cx("space-y-3.5", className)}>
+       <div className="flex items-end justify-between gap-3">
+         <div>
+           {eyebrow && <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-3">{eyebrow}</p>}

@@ -1,3 +1,10 @@
+# Rating fix: levels on one scale (7 Dec 2026)
+
+Players who won more were rated below others because the three levels were fitted onto
+the same scale (all means about 5). Now ordered, spaced level anchors and entry category =
+highest level played; engine 1.1.0. Python and TypeScript both updated, parity passes.
+See `docs/RATING_METHOD.md`. Deploy `rating-job`, then Recompute ratings in Admin.
+
 # Paid host plans (4 Dec 2026)
 
 Anyone can buy host access: footer **Register as host** → `/host/register` (plans) →

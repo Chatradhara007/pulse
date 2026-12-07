@@ -122,10 +122,11 @@ select is(public.respond_partner_request(
 reset role;
 select is((select e.status from public.entries e join public.partner_requests r on r.entry_id = e.id
            where r.to_player = 'T_M5'), 'confirmed'::public.entry_status, 'the team is confirmed');
-select is((select count(*)::int from public.email_outbox where template = 'registration_confirmed'
-           and to_email in ('m3@pgtap.test', 'm5@pgtap.test')), 2, 'both players get a confirmation email');
-select is((select count(*)::int from public.email_outbox where template = 'partner_request'
-           and to_email = 'm5@pgtap.test'), 1, 'the partner got a request email');
+-- in-app since 20261207000400 (see 26_in_app_notifications)
+select is((select count(*)::int from public.notifications where kind = 'registration_confirmed'
+           and player_id in ('T_M3', 'T_M5')), 2, 'both players get a confirmation notification');
+select is((select count(*)::int from public.notifications where kind = 'partner_request'
+           and player_id = 'T_M5'), 1, 'the partner got a request notification');
 
 -- ── as Unrated Man ─────────────────────────────────────────────────────
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000004","role":"authenticated"}', true);

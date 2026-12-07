@@ -20,7 +20,7 @@ import { lbfgsInit, lbfgsRun, type LbfgsState } from "./lbfgs.ts";
 import { buildHessian, type CSR, pcg } from "./sparse.ts";
 
 export const SEEDABLE_SD = 0.75;
-export const ENGINE_VERSION = "pulse-ts-1.0.0";
+export const ENGINE_VERSION = "pulse-ts-1.1.0";
 
 export type Phase = "optimise" | "variance" | "done";
 
@@ -78,7 +78,7 @@ export function advance(st: JobState, prep: Prep, cfg: PulseConfig, deadline = I
   const fg = (x: Float64Array, g: Float64Array) => objective(x, prep, cfg, g);
 
   if (st.phase === "optimise") {
-    st.opt ??= lbfgsInit(initialPoint(prep), fg);
+    st.opt ??= lbfgsInit(initialPoint(prep, cfg), fg);
     lbfgsRun(st.opt, fg, deadline);
     if (!st.opt.done) return st;
     st.xc = centre(st.opt.x, prep);

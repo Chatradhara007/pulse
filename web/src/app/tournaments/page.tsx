@@ -55,7 +55,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
         </div>
       </div>
       {rows.length ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rows.map((t) => <TournamentCard key={t.id} t={t} />)}</div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rows.map((t) => <TournamentCard key={t.id} t={t} showSport={!sport} />)}</div>
       ) : (
         <Empty title={`${tab === "live" ? "Nothing live right now" : tab === "past" ? "No past tournaments yet" : "No upcoming tournaments yet"}${sport ? ` for ${SPORT_LABEL[sport]}` : ""}`}>
           {tab === "upcoming" ? "Hosts publish events here when registration opens." : undefined}

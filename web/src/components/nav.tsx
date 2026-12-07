@@ -53,7 +53,7 @@ function ThemeToggle({ initial }: { initial: "dark" | "light" }) {
   );
 }
 
-export function TopNav({ isHost, isAdmin, isScorer, isFoodPartner = false, signedIn, theme }: { isHost: boolean; isAdmin: boolean; isScorer: boolean; isFoodPartner?: boolean; signedIn: boolean; theme: "dark" | "light" }) {
+export function TopNav({ isHost, isAdmin, isScorer, isFoodPartner = false, signedIn, theme, unread = 0 }: { isHost: boolean; isAdmin: boolean; isScorer: boolean; isFoodPartner?: boolean; signedIn: boolean; theme: "dark" | "light"; unread?: number }) {
   const path = usePathname();
   const extra: Item[] = [
     ...(isFoodPartner ? [{ href: "/partner", label: "My stall", icon: "" }] : []),
@@ -96,6 +96,17 @@ export function TopNav({ isHost, isAdmin, isScorer, isFoodPartner = false, signe
         {!signedIn && (
           <Link href="/login" className="hidden rounded-[10px] bg-brand px-4 py-2.5 text-sm font-semibold text-brand-ink md:inline-block">
             Sign in
+          </Link>
+        )}
+        {signedIn && (
+          <Link href="/me/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+            className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-ink-2 hover:text-ink">
+            <Icon d="M15 17h5l-1.4-1.4a2 2 0 0 1-.6-1.4V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 0 1-6 0" />
+            {unread > 0 && (
+              <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-live px-1 text-[11px] font-bold text-white" aria-hidden>
+                {unread > 9 ? "9+" : unread}
+              </span>
+            )}
           </Link>
         )}
         <ThemeToggle initial={theme} />

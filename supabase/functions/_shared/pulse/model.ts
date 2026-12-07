@@ -54,9 +54,17 @@ export interface PulseConfig {
   gamma: number;
   tau: number;
   prior_sd: number;
+  /** PULSE points between neighbouring levels in the default prior. */
+  level_spread: number;
+  /** SD (logits) of each level mean around its default position. */
   category_prior_sd: number;
   smooth_eps: number;
   min_drift_years: number;
+}
+
+/** Default level means in logits (Beginner, Intermediate, Advanced), as level_means() in model.py. */
+export function levelMeans(spreadPoints: number): number[] {
+  return CATEGORIES.map((_, k) => fromPulse(PULSE_ANCHOR + (k - 1) * spreadPoints));
 }
 
 /** Library defaults, as in model.py. Production passes gamma/tau explicitly. */
@@ -65,7 +73,8 @@ export function makeConfig(over: Partial<PulseConfig> = {}): PulseConfig {
     gamma: 0.15,
     tau: 0.55,
     prior_sd: 0.90,
-    category_prior_sd: 3.0,
+    level_spread: 1.8,
+    category_prior_sd: 1.0,
     smooth_eps: 0.05,
     min_drift_years: 1.0 / 365.0,
     ...over,
@@ -172,18 +181,18 @@ export function prepare(matches: readonly Match[], cfg: PulseConfig): Prep {
     nGames[k] = m.games_a + m.games_b;
   });
 
-  // Entry category = category of a player's first CATEGORISED draw (strictly
-  // earliest day; ties keep the first match seen, as in Python).
-  const firstSeen = new Map<string, [number, string]>();
+  // Entry category = the HIGHEST level a player has played in (see model.py:
+  // entering a higher draw is the strongest evidence of where someone belongs).
+  const highest = new Map<string, number>();
   for (const m of matches) {
-    if (!categories.includes(m.category)) continue;
+    const lv = categories.indexOf(m.category);
+    if (lv < 0) continue;
     for (const p of [...m.team_a, ...m.team_b]) {
-      const cur = firstSeen.get(p);
-      if (cur === undefined || m.day < cur[0]) firstSeen.set(p, [m.day, m.category]);
+      if (lv > (highest.get(p) ?? -1)) highest.set(p, lv);
     }
   }
-  const fallback = categories[Math.floor(categories.length / 2)];
-  const entryCategory = players.map((p) => firstSeen.get(p)?.[1] ?? fallback);
+  const fallback = Math.floor(categories.length / 2);
+  const entryCategory = players.map((p) => categories[highest.get(p) ?? fallback]);
 
   const ei: number[] = [], ej: number[] = [], ep: number[] = [];
   players.forEach((_, i) => {
@@ -225,10 +234,11 @@ export function prepare(matches: readonly Match[], cfg: PulseConfig): Prep {
 }
 
 /** Optimiser warm start, as in PulseModel.fit. */
-export function initialPoint(prep: Prep): Float64Array {
+export function initialPoint(prep: Prep, cfg: PulseConfig = makeConfig()): Float64Array {
   const x = new Float64Array(prep.size);
+  const lm = levelMeans(cfg.level_spread);
   prep.categories.forEach((_, k) => {
-    x[prep.catOffset + k] = fromPulse(PULSE_ANCHOR + (k - 1) * 1.8);
+    x[prep.catOffset + k] = lm[k];
   });
   prep.players.forEach((_, i) => {
     const c = x[prep.catOffset + prep.categories.indexOf(prep.entryCategory[i])];
@@ -289,9 +299,11 @@ export function objective(x: Float64Array, prep: Prep, cfg: PulseConfig, g: Floa
   }
 
   const cinv = 1.0 / (cfg.category_prior_sd * cfg.category_prior_sd);
+  const lm = levelMeans(cfg.level_spread);
   for (let c = prep.catOffset; c < prep.size; c++) {
-    nll += 0.5 * x[c] * x[c] * cinv;
-    g[c] += x[c] * cinv;
+    const dev = x[c] - lm[c - prep.catOffset];
+    nll += 0.5 * dev * dev * cinv;
+    g[c] += dev * cinv;
   }
   return nll;
 }

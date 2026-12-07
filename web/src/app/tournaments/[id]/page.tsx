@@ -10,7 +10,7 @@ import { getWhoami } from "@/lib/auth";
 import { SportPill } from "@/components/tournament-card";
 import { type PbSystem, systemLabel } from "@/lib/pickleball";
 import {
-  categoryLabel, DIVISION_LABEL, type Division, fmtDate, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
+  categoryLabel, DIVISION_LABEL, type Division, divisionAllows, fmtDate, genderOnly, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
 } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow, type Scoring, sidePlayers } from "@/lib/queries";
 import { RATINGS_PUBLIC } from "@/lib/flags";
@@ -115,6 +115,13 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     ? allEntries.filter((e) => e.entry_players.some((p) => p.player_id === me.player_id && p.active))
     : [];
   const open = t.status === "open" && (!t.registration_closes_at || new Date(t.registration_closes_at) > new Date());
+  const onlyFor = genderOnly(categories.map((c) => c.division));
+  const myGender = me.player_id
+    ? ((await supabase.from("players").select("gender").eq("id", me.player_id).single()).data?.gender as "M" | "F" | undefined)
+    : undefined;
+  // A player who can't enter any category here never sees a Register button.
+  const shutOut = !!myGender && categories.length > 0 && !categories.some((c) => divisionAllows(c.division, myGender));
+  const canRegister = open && !shutOut;
   const requested = typeof sp.tab === "string" && (TABS as readonly string[]).includes(sp.tab) ? sp.tab : null;
   const initialTab = (requested ?? (t.status === "live" ? "courts" : drawData.length ? "draw" : competition ? "standings" : "overview")) as (typeof TABS)[number];
 
@@ -136,10 +143,16 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               </p>
             );
           })}
-          <Link href="/me" className="mt-1 inline-block font-semibold underline">Manage my registrations</Link>
+          <Link href="/me#registrations" className="mt-1 inline-block font-semibold underline">Manage my registrations</Link>
         </Notice>
       )}
-      {open && (
+      {open && shutOut && (
+        <Notice tone="warn" title={onlyFor === "Women only" ? "This tournament is for women only" : onlyFor === "Men only" ? "This tournament is for men only" : "No category here is open to you"}>
+          <p>None of its categories accept {myGender === "M" ? "men" : "women"}, so you can&apos;t register for it.</p>
+          <Link href="/tournaments" className="mt-1 inline-block font-semibold underline">Find another tournament</Link>
+        </Notice>
+      )}
+      {canRegister && (
         <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="font-bold">Registration is open</p>
@@ -220,6 +233,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               {t.status === "live" ? <LiveBadge /> :
                 <Pill tone={t.status === "open" ? "brand" : t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
               {t.sport !== "padel" && <SportPill sport={t.sport} />}
+              {onlyFor && <Pill>{onlyFor}</Pill>}
               {t.sport === "pickleball" && <Pill>{systemLabel(t.pb_system as PbSystem)}</Pill>}
               {RATINGS_PUBLIC && (t.recognised ? <Pill tone="brand">Counts toward ratings</Pill>
                 : t.status === "submitted" ? <Pill tone="warn">Awaiting rating review</Pill> : null)}
@@ -236,7 +250,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           {!!foodOpen && t.status !== "submitted" && t.status !== "cancelled" && (
             <ButtonLink variant={open ? "secondary" : "primary"} href={`/tournaments/${t.id}/food`}>Order food</ButtonLink>
           )}
-          {open && (
+          {canRegister && (
             <ButtonLink href={me.signed_in ? `/tournaments/${t.id}/register` : `/login?next=/tournaments/${t.id}/register`}>
               {me.signed_in ? "Register" : "Sign in to register"}
             </ButtonLink>

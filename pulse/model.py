@@ -60,6 +60,12 @@ def from_pulse(pulse: np.ndarray | float) -> np.ndarray | float:
 CATEGORIES = ("Beginner", "Intermediate", "Advanced")
 
 
+def level_means(spread_points: float) -> np.ndarray:
+    """Default level means in logits: Beginner, Intermediate, Advanced."""
+    return np.array([from_pulse(PULSE_ANCHOR + (k - 1) * spread_points)
+                     for k in range(len(CATEGORIES))])
+
+
 @dataclass(frozen=True)
 class Match:
     """One recognized-tournament match with a game-by-game scoreline."""
@@ -99,8 +105,19 @@ class PulseConfig:
     """Prior SD of a player's first rating around their entry-category mean."""
 
     # --- fixed / structural ------------------------------------------------
-    category_prior_sd: float = 3.0
-    """Weak prior on the fitted category means. Also pins the global gauge."""
+    level_spread: float = 1.8
+    """PULSE points between neighbouring levels (Beginner -> Intermediate ->
+    Advanced) in the default prior. Levels are ordered by definition, and when
+    two levels share almost no players the match results cannot say how far
+    apart they are, so the model starts from this spacing. Without it the
+    levels collapse onto one another and a Beginner who wins everything can
+    out-rate an Advanced finalist (see docs/RATING_METHOD.md)."""
+
+    category_prior_sd: float = 1.0
+    """SD (logits) of each level's mean around its default position. Small
+    enough to keep the levels in order and apart when there is no link
+    between them, large enough that players who play across levels move the
+    levels to where the results put them. Also pins the global gauge."""
 
     smooth_eps: float = 0.05
     """Smoothing for |gap| so the objective is twice differentiable."""
@@ -319,18 +336,22 @@ class PulseModel:
             ga[k] = m.games_a
             n[k] = m.total_games
 
-        # Entry category = category of a player's first CATEGORISED draw.
-        # Open / mixed draws carry no category signal, so they are skipped here;
-        # players seen only in Open draws fall back to the middle category.
-        first_seen: dict[str, tuple[int, str]] = {}
+        # Entry category = the HIGHEST level a player has played in. Entering
+        # a higher draw is the strongest evidence of where someone belongs; the
+        # first draw they happened to appear in is not (a strong player may
+        # start in a lower draw, a weak one never plays up). Open / mixed draws
+        # carry no category signal, so they are skipped; players seen only in
+        # such draws fall back to the middle category.
+        highest: dict[str, int] = {}
         for m in matches:
             if m.category not in CATEGORIES:
                 continue
+            lv = CATEGORIES.index(m.category)
             for p in (*m.team_a, *m.team_b):
-                if p not in first_seen or m.day < first_seen[p][0]:
-                    first_seen[p] = (m.day, m.category)
-        default = CATEGORIES[len(CATEGORIES) // 2]
-        entry_category = {p: first_seen.get(p, (0, default))[1]
+                if lv > highest.get(p, -1):
+                    highest[p] = lv
+        default = len(CATEGORIES) // 2
+        entry_category = {p: CATEGORIES[highest.get(p, default)]
                           for p in layout.players}
 
         # drift edges: consecutive nodes of the same player
@@ -385,8 +406,8 @@ class PulseModel:
         dev = x[i0] - x[ic]
         nll += 0.5 * np.sum(dev ** 2) / cfg.prior_sd ** 2
 
-        # weak prior on the category means (also fixes the global gauge)
-        cat = x[prep["layout"].cat_offset:]
+        # prior on the level means: ordered, spaced by level_spread (also fixes the gauge)
+        cat = x[prep["layout"].cat_offset:] - level_means(cfg.level_spread)
         nll += 0.5 * np.sum(cat ** 2) / cfg.category_prior_sd ** 2
 
         if not want_grad:
@@ -469,7 +490,7 @@ class PulseModel:
         x0 = np.zeros(layout.size)
         # warm start category means at a sensible spread
         for k, c in enumerate(layout.categories):
-            x0[layout.cat_offset + k] = from_pulse(PULSE_ANCHOR + (k - 1) * 1.8)
+            x0[layout.cat_offset + k] = from_pulse(PULSE_ANCHOR + (k - 1) * self.config.level_spread)
         for p in layout.players:
             c = prep["entry_category"][p]
             x0[layout.node_offset[p]:layout.node_offset[p] + len(layout.node_days[p])] = \
