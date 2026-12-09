@@ -148,9 +148,9 @@ function RallyDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-label="Rally mini game"
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm"
+      className="fade fixed inset-0 z-[100] flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="w-full max-w-[340px] select-none rounded-3xl border border-line bg-bg p-4 shadow-xl">
+      <div className="pop w-full max-w-[340px] select-none rounded-3xl border border-line bg-bg p-4 shadow-xl">
         <div className="mb-3 flex items-center justify-between">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-3">Rally</p>

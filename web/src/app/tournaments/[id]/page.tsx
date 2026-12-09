@@ -5,12 +5,12 @@ import { notFound } from "next/navigation";
 import {
   type BracketNodeRow, type Court, type DrawData, type DrawEntryRow, type LiveCategory, type TeamNames, TournamentLive,
 } from "@/components/tournament-live";
-import { Avatar, ButtonLink, Card, LevelBadge, LiveBadge, Notice, Pill } from "@/components/ui";
+import { Avatar, BackLink, ButtonLink, Card, LevelBadge, LiveBadge, Notice, Pill } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
 import { SportPill } from "@/components/tournament-card";
 import { type PbSystem, systemLabel } from "@/lib/pickleball";
 import {
-  categoryLabel, DIVISION_LABEL, type Division, divisionAllows, fmtDate, genderOnly, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
+  categoryLabel, DIVISION_LABEL, type Division, divisionAllows, fmtDate, fmtDateTime, genderOnly, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
 } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow, type Scoring, sidePlayers } from "@/lib/queries";
 import { RATINGS_PUBLIC } from "@/lib/flags";
@@ -48,7 +48,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     .eq("id", id).maybeSingle();
   if (!t) notFound();
 
-  const [cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }] = await Promise.all([
+  const [cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }, announcements] = await Promise.all([
     supabase.from("tournament_categories").select("id, division, level, max_teams, entry_fee, format, scoring, ladder_range").eq("tournament_id", id),
     supabase.from("entries")
       .select("id, category_id, status, created_at, entry_players(player_id, active, players(id, full_name))")
@@ -61,6 +61,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     supabase.from("tournament_sponsors")
       .select("id, brand_name, tier, logo_url, website, tagline").eq("tournament_id", id).eq("status", "accepted").order("sort"),
     supabase.from("food_stalls").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("accepting", true),
+    // only entrants and the host can read these (row-level security), so everyone else gets none
+    supabase.from("tournament_announcements").select("id, title, body, created_at").eq("tournament_id", id).order("created_at", { ascending: false }).limit(10),
   ]);
 
   const categories = ((cats.data ?? []) as Cat[]).sort((a, b) =>
@@ -226,7 +228,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
   return (
     <div className="space-y-6">
       <header className="space-y-4">
-        <Link href="/tournaments" className="text-sm font-medium text-ink-2 hover:text-ink">← Tournaments</Link>
+        <BackLink href="/tournaments">Tournaments</BackLink>
         <div className="flex flex-wrap items-end gap-4">
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap gap-2">
@@ -262,6 +264,21 @@ export default async function TournamentPage({ params, searchParams }: PageProps
 
       {t.status === "cancelled" && (
         <Notice tone="danger" title="This tournament was cancelled">{t.cancel_reason}</Notice>
+      )}
+
+      {(announcements.data ?? []).length > 0 && (
+        <section id="announcements" className="scroll-mt-24 space-y-2">
+          <h2 className="text-lg font-bold tracking-tight">From the host</h2>
+          <div className="space-y-2">
+            {(announcements.data ?? []).map((a, i) => (
+              <Card key={a.id} className={`space-y-1 p-4 ${i === 0 ? "border-brand/40 bg-brand-soft/40" : ""}`}>
+                <p className="font-semibold">{a.title}</p>
+                <p className="whitespace-pre-line text-sm text-ink-2">{a.body}</p>
+                <p className="text-xs text-ink-3">{fmtDateTime(a.created_at)}</p>
+              </Card>
+            ))}
+          </div>
+        </section>
       )}
 
       <TournamentLive

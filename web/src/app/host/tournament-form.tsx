@@ -119,12 +119,12 @@ export function TournamentForm() {
       {/* 2 · categories */}
       <Card className="space-y-4 p-5 md:p-6">
         <Step n={2} title="Categories" sub="Tap every category you're running." />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[420px] border-separate border-spacing-1.5 text-sm">
+        <div>
+          <table className="w-full border-separate border-spacing-1.5 text-sm">
             <thead>
               <tr>
-                <th className="w-24" />
-                {LEVEL_ORDER.map((l) => <th key={l} className="pb-1 text-center text-xs font-bold uppercase tracking-wide text-ink-3">{LEVEL_LABEL[l]}</th>)}
+                <th className="w-20 sm:w-24" />
+                {LEVEL_ORDER.map((l) => <th key={l} className="pb-1 text-center text-xs font-bold uppercase tracking-wide text-ink-3"><span className="sm:hidden">{LEVEL_LABEL[l].slice(0, 3)}</span><span className="hidden sm:inline">{LEVEL_LABEL[l]}</span></th>)}
               </tr>
             </thead>
             <tbody>

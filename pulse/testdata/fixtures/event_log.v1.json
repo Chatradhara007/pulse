@@ -1,0 +1,36 @@
+[
+  {
+    "event_id": 0,
+    "rally_id": 0,
+    "type": "T1_serve",
+    "frame": 2475,
+    "timestamp_ms": 41250,
+    "actor_slot": "P1",
+    "team": "A",
+    "ball_X": 3.4,
+    "ball_Y": 1.5,
+    "ball_Z_proxy": 0.7,
+    "ball_speed_kmh": null,
+    "payload": {
+      "receiver": "P4"
+    },
+    "confidence": 0.93
+  },
+  {
+    "event_id": 1,
+    "rally_id": 0,
+    "type": "T2_hit",
+    "frame": 2560,
+    "timestamp_ms": 42667,
+    "actor_slot": "P4",
+    "team": "B",
+    "ball_X": 2.9,
+    "ball_Y": 17.1,
+    "ball_Z_proxy": 1.0,
+    "ball_speed_kmh": 47.0,
+    "payload": {
+      "pre_contact_wall": false
+    },
+    "confidence": 0.81
+  }
+]

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LiveMatches } from "@/components/live-matches";
+import { GettingStarted } from "@/components/getting-started";
 import { RallyHero } from "@/components/rally-game";
 import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/components/tournament-card";
 import {
@@ -50,6 +51,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
         </div>
       </section>
 
+      <GettingStarted signedIn={me.signed_in} hasProfile={!!me.player_id} />
+
       <Section title="Live now">
         <div className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
           {([[null, "All sports"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
@@ -63,13 +66,13 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
 
       {onNow.length > 0 && (
         <Section title="Happening now">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{onNow.map((t) => <TournamentCard key={t.id} t={t} />)}</div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{onNow.map((t, i) => <TournamentCard key={t.id} t={t} index={i} />)}</div>
         </Section>
       )}
       <Section title="Upcoming tournaments" action={<Link href="/tournaments" className="text-sm font-semibold text-brand">See all</Link>}>
         {upcomingRows.length > 0 ? (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            {upcomingRows.map((t) => <TournamentCard key={t.id} t={t} showSport />)}
+            {upcomingRows.map((t, i) => <TournamentCard key={t.id} t={t} showSport index={i} />)}
           </div>
         ) : (
           <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-ink-2">No tournaments open for registration yet. New events show up here as soon as a host opens them.</p>

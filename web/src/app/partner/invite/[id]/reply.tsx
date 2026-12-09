@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, ButtonLink, Card, cx, inputCls, Notice } from "@/components/ui";
+import { BackButton, Button, ButtonLink, Card, cx, inputCls, Notice } from "@/components/ui";
 import { VegMark } from "@/components/veg-mark";
 import { rupees } from "@/lib/food";
 import { fmtDateRange } from "@/lib/format";
@@ -91,7 +91,7 @@ export function InviteReply({ v, code, self, signedIn, email }: {
     return (
       <div className="space-y-5 pb-10">
         {header}
-        <button type="button" className="text-sm text-ink-2" onClick={() => setStep("invite")}>← Back</button>
+        <BackButton onClick={() => setStep("invite")} />
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">What are you bringing?</h1>
           <p className="text-sm text-ink-2">From your saved menu. Untick anything you won&apos;t have that day.</p>
@@ -135,7 +135,7 @@ export function InviteReply({ v, code, self, signedIn, email }: {
     return (
       <div className="space-y-5 pb-10">
         {header}
-        <button type="button" className="text-sm text-ink-2" onClick={() => setStep("invite")}>← Back</button>
+        <BackButton onClick={() => setStep("invite")} />
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">No problem</h1>
           <p className="text-sm text-ink-2">Tell the organiser why (they&apos;ll see this).</p>

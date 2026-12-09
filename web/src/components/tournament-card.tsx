@@ -21,13 +21,13 @@ export interface TournamentRow {
 export const TOURNAMENT_SELECT =
   "id, name, venue, starts_on, ends_on, status, recognised, registration_closes_at, sport, is_test, tournament_categories(id, division)";
 
-export function TournamentCard({ t, href, showSport = false }: { t: TournamentRow; href?: string; showSport?: boolean }) {
+export function TournamentCard({ t, href, showSport = false, index = 0 }: { t: TournamentRow; href?: string; showSport?: boolean; index?: number }) {
   const onlyFor = genderOnly((t.tournament_categories ?? []).map((c) => c.division as Division).filter(Boolean));
   const d = new Date(`${t.starts_on}T12:00:00Z`);
   const hot = t.status === "live" || t.status === "open";
   return (
-    <Link href={href ?? `/tournaments/${t.id}`}
-      className={cx("group flex items-center gap-4 rounded-2xl border bg-surface p-4 transition hover:-translate-y-px hover:border-ink-3",
+    <Link href={href ?? `/tournaments/${t.id}`} style={{ "--i": Math.min(index, 8) } as React.CSSProperties}
+      className={cx("rise group flex items-center gap-4 rounded-2xl border bg-surface p-4 transition hover:-translate-y-px hover:border-ink-3",
         t.status === "live" ? "border-live/40" : "border-line")}>
       <div className={cx("flex w-14 shrink-0 flex-col items-center rounded-xl py-2", hot ? "bg-brand-soft text-brand" : "bg-surface-2")}>
         <span className="score text-[28px] font-bold leading-none">{d.getUTCDate()}</span>

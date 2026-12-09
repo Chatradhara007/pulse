@@ -11,7 +11,7 @@ export function describeNotice(n: NoticeRow): { title: string; body: string; hre
     case "partner_declined":
       return { title: `${d.partner} declined your invite`, body: `${d.category} at ${t}. Pick another partner or join the random-teammate pool.`, href: "/me#registrations" };
     case "partner_unavailable":
-      return { title: `${d.partner} joined another team`, body: `Your invite for ${t} was closed, so you're free to enter again.`, href: d.tournament_id ? `/tournaments/${d.tournament_id}/register` : "/tournaments" };
+      return { title: `${d.partner} accepted another team's invite`, body: `Your invite for ${d.category} at ${t} was closed. Choose another partner to stay in.`, href: d.tournament_id ? `/tournaments/${d.tournament_id}/register` : "/tournaments" };
     case "partner_withdrew":
       return { title: `${d.partner} withdrew your team`, body: `From ${t}. If registration is still open, you can enter again with someone else.`, href: "/me#registrations" };
     case "registration_confirmed":
@@ -24,6 +24,8 @@ export function describeNotice(n: NoticeRow): { title: string; body: string; hre
       return { title: `You have a teammate: ${t}`, body: `You're paired with ${d.partner} for ${d.category}.`, href: "/me#registrations" };
     case "player_replaced":
       return { title: `Team change: ${t}`, body: `For ${d.category}, ${d.out} was replaced by ${d.in}.`, href: at };
+    case "announcement":
+      return { title: `${t}: ${d.title}`, body: d.body ?? "", href: d.tournament_id ? `/tournaments/${d.tournament_id}#announcements` : "/me" };
     default:
       return { title: "Update", body: t, href: "/me" };
   }

@@ -178,9 +178,9 @@ function Checkout({ stall, lines, subtotal, courts, bump, onClose, onPlaced }: {
   }
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/60 md:items-center" onClick={onClose}>
+    <div className="fade fixed inset-0 z-40 flex items-end justify-center bg-black/60 md:items-center" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label="Your order" onClick={(e) => e.stopPropagation()}
-        className="max-h-[92dvh] w-full max-w-lg space-y-5 overflow-y-auto rounded-t-3xl border border-line bg-surface p-5 md:rounded-3xl">
+        className="pop max-h-[92dvh] w-full max-w-lg space-y-5 overflow-y-auto rounded-t-3xl border border-line bg-surface p-5 md:rounded-3xl">
         <div className="flex items-center justify-between">
           <p className="text-xl font-bold">Your order · {stall.name}</p>
           <button type="button" onClick={onClose} className="text-sm font-semibold text-ink-2" aria-label="Close">Close</button>

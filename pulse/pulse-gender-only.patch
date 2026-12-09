@@ -1,0 +1,126 @@
+diff --git a/web/src/app/tournaments/[id]/page.tsx b/web/src/app/tournaments/[id]/page.tsx
+index 51a06e5..6a19400 100644
+--- a/web/src/app/tournaments/[id]/page.tsx
++++ b/web/src/app/tournaments/[id]/page.tsx
+@@ -10,7 +10,7 @@ import { getWhoami } from "@/lib/auth";
+ import { SportPill } from "@/components/tournament-card";
+ import { type PbSystem, systemLabel } from "@/lib/pickleball";
+ import {
+-  categoryLabel, DIVISION_LABEL, type Division, fmtDate, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
++  categoryLabel, DIVISION_LABEL, type Division, divisionAllows, fmtDate, genderOnly, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
+ } from "@/lib/format";
+ import { MATCH_SELECT, type MatchRow, type Scoring, sidePlayers } from "@/lib/queries";
+ import { RATINGS_PUBLIC } from "@/lib/flags";
+@@ -115,6 +115,13 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+     ? allEntries.filter((e) => e.entry_players.some((p) => p.player_id === me.player_id && p.active))
+     : [];
+   const open = t.status === "open" && (!t.registration_closes_at || new Date(t.registration_closes_at) > new Date());
++  const onlyFor = genderOnly(categories.map((c) => c.division));
++  const myGender = me.player_id
++    ? ((await supabase.from("players").select("gender").eq("id", me.player_id).single()).data?.gender as "M" | "F" | undefined)
++    : undefined;
++  // A player who can't enter any category here never sees a Register button.
++  const shutOut = !!myGender && categories.length > 0 && !categories.some((c) => divisionAllows(c.division, myGender));
++  const canRegister = open && !shutOut;
+   const requested = typeof sp.tab === "string" && (TABS as readonly string[]).includes(sp.tab) ? sp.tab : null;
+   const initialTab = (requested ?? (t.status === "live" ? "courts" : drawData.length ? "draw" : competition ? "standings" : "overview")) as (typeof TABS)[number];
+ 
+@@ -139,7 +146,13 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+           <Link href="/me#registrations" className="mt-1 inline-block font-semibold underline">Manage my registrations</Link>
+         </Notice>
+       )}
+-      {open && (
++      {open && shutOut && (
++        <Notice tone="warn" title={onlyFor === "Women only" ? "This tournament is for women only" : onlyFor === "Men only" ? "This tournament is for men only" : "No category here is open to you"}>
++          <p>None of its categories accept {myGender === "M" ? "men" : "women"}, so you can&apos;t register for it.</p>
++          <Link href="/tournaments" className="mt-1 inline-block font-semibold underline">Find another tournament</Link>
++        </Notice>
++      )}
++      {canRegister && (
+         <Card className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+           <div>
+             <p className="font-bold">Registration is open</p>
+@@ -220,6 +233,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+               {t.status === "live" ? <LiveBadge /> :
+                 <Pill tone={t.status === "open" ? "brand" : t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
+               {t.sport !== "padel" && <SportPill sport={t.sport} />}
++              {onlyFor && <Pill>{onlyFor}</Pill>}
+               {t.sport === "pickleball" && <Pill>{systemLabel(t.pb_system as PbSystem)}</Pill>}
+               {RATINGS_PUBLIC && (t.recognised ? <Pill tone="brand">Counts toward ratings</Pill>
+                 : t.status === "submitted" ? <Pill tone="warn">Awaiting rating review</Pill> : null)}
+@@ -236,7 +250,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+           {!!foodOpen && t.status !== "submitted" && t.status !== "cancelled" && (
+             <ButtonLink variant={open ? "secondary" : "primary"} href={`/tournaments/${t.id}/food`}>Order food</ButtonLink>
+           )}
+-          {open && (
++          {canRegister && (
+             <ButtonLink href={me.signed_in ? `/tournaments/${t.id}/register` : `/login?next=/tournaments/${t.id}/register`}>
+               {me.signed_in ? "Register" : "Sign in to register"}
+             </ButtonLink>
+diff --git a/web/src/app/tournaments/[id]/register/page.tsx b/web/src/app/tournaments/[id]/register/page.tsx
+index 633f135..038e69e 100644
+--- a/web/src/app/tournaments/[id]/register/page.tsx
++++ b/web/src/app/tournaments/[id]/register/page.tsx
+@@ -1,7 +1,8 @@
+ import { notFound, redirect } from "next/navigation";
+-import { PageHeader } from "@/components/ui";
++import Link from "next/link";
++import { Notice, PageHeader } from "@/components/ui";
+ import { getWhoami } from "@/lib/auth";
+-import { fmtDateRange } from "@/lib/format";
++import { divisionAllows, type Division, fmtDateRange, genderOnly } from "@/lib/format";
+ import { createClient } from "@/lib/supabase/server";
+ import { RegisterWizard, type EligibleCategory } from "./wizard";
+ 
+@@ -22,12 +23,27 @@ export default async function RegisterPage({ params }: PageProps<"/tournaments/[
+   const { data: player } = await supabase.from("players").select("gender").eq("id", me.player_id).single();
+   const { data: fmts } = await supabase.from("tournament_categories").select("id, format").eq("tournament_id", id);
+   const formats = Object.fromEntries((fmts ?? []).map((c) => [c.id, c.format as string]));
++  const { data: divRows } = await supabase.from("tournament_categories").select("division").eq("tournament_id", id);
++  const divisions = (divRows ?? []).map((c) => c.division as Division);
++  const gender = player?.gender as "M" | "F" | undefined;
++  const shutOut = divisions.length > 0 && !divisions.some((d) => divisionAllows(d, gender));
++  const onlyFor = genderOnly(divisions);
+ 
+   return (
+     <div className="mx-auto max-w-xl space-y-6">
+       <PageHeader back={{ href: `/tournaments/${id}`, label: t.name }} title="Register"
+         sub={`${t.name} · ${fmtDateRange(t.starts_on, t.ends_on)}`} />
+-      <RegisterWizard tournamentId={id} categories={(cats ?? []) as EligibleCategory[]} myGender={player?.gender ?? "M"} pickleball={t.sport !== "padel"} formats={formats} />
++      {shutOut ? (
++        <Notice tone="warn" title={onlyFor === "Women only" ? "This tournament is for women only" : onlyFor === "Men only" ? "This tournament is for men only" : "No category here is open to you"}>
++          <p>None of its categories accept {gender === "M" ? "men" : "women"}, so you can&apos;t register for it.</p>
++          <Link href="/tournaments" className="mt-1 inline-block font-semibold underline">Find another tournament</Link>
++        </Notice>
++      ) : (cats ?? []).length === 0 ? (
++        <Notice tone="warn" title="Nothing to register for">
++          <p>There are no categories you can enter here right now.</p>
++          <Link href={`/tournaments/${id}`} className="mt-1 inline-block font-semibold underline">Back to the tournament</Link>
++        </Notice>
++      ) : <RegisterWizard tournamentId={id} categories={(cats ?? []) as EligibleCategory[]} myGender={player?.gender ?? "M"} pickleball={t.sport !== "padel"} formats={formats} />}
+     </div>
+   );
+ }
+diff --git a/web/src/lib/format.ts b/web/src/lib/format.ts
+index f61fad5..82ada6a 100644
+--- a/web/src/lib/format.ts
++++ b/web/src/lib/format.ts
+@@ -10,6 +10,18 @@ export const DIVISION_LABEL: Record<Division, string> = { MD: "Men's", WD: "Wome
+ /** Padel divisions (pickleball adds singles: MS, WS). */
+ export const DIVISIONS: Division[] = ["MD", "WD", "XD", "OD"];
+ 
++/** Who may enter a division: men's and women's are single-gender, Mixed and Open take anyone. */
++export const divisionAllows = (d: Division, gender: "M" | "F" | null | undefined) =>
++  !gender || (d === "MD" || d === "MS" ? gender === "M" : d === "WD" || d === "WS" ? gender === "F" : true);
++
++/** "Women only" / "Men only" when every category is for one gender, else null. */
++export function genderOnly(divisions: Division[]): "Women only" | "Men only" | null {
++  if (!divisions.length) return null;
++  if (divisions.every((d) => d === "WD" || d === "WS")) return "Women only";
++  if (divisions.every((d) => d === "MD" || d === "MS")) return "Men only";
++  return null;
++}
++
+ export const levelLabel = (l: Level | null | undefined) => (l ? LEVEL_LABEL[l] : "Unrated");
+ /** "Men's Advanced", "Mixed Intermediate"; Open categories (any gender) are just "Advanced". */
+ export const categoryLabel = (d: Division, l: Level) => (d === "OD" ? LEVEL_LABEL[l] : `${DIVISION_LABEL[d]} ${LEVEL_LABEL[l]}`);

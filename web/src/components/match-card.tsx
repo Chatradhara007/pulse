@@ -32,7 +32,7 @@ export function MatchCard({ m, showTournament = false, highlight }: { m: MatchRo
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className={cx("relative rounded-2xl border bg-surface p-4 transition hover:border-brand/50", live ? "border-live/40" : "border-line",
+    <div className={cx("fade", "relative rounded-2xl border bg-surface p-4 transition hover:border-brand/50", live ? "border-live/40" : "border-line",
       highlight && "ring-1 ring-brand/20")}>
       <div className="mb-2 flex items-center justify-between gap-2 text-xs text-ink-3">
         {/* the whole card opens the match; player names above it link to profiles */}

@@ -1,0 +1,50 @@
+import { NotAllowed } from "@/components/not-allowed";
+import { ScorerMatchList } from "@/components/scorer-match-list";
+import { Empty, PageHeader, Pill, Section } from "@/components/ui";
+import { getWhoami } from "@/lib/auth";
+import { categoryLabel } from "@/lib/format";
+import { MATCH_SELECT, type MatchRow } from "@/lib/queries";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata = { title: "Scoring" };
+
+/** For volunteers/referees a host made Scorer: the matches they may score. */
+export default async function ScorerHome() {
+  const me = await getWhoami();
+  // any signed-in volunteer may open this; it simply lists nothing if they have no matches left
+  if (!me.signed_in) return <NotAllowed role="host" signedIn={false} />;
+  const supabase = await createClient();
+  const { data: grants } = await supabase.from("tournament_scorers")
+    .select("tournament_id, match_ids, courts, tournaments(id, name, status)").eq("email", me.email ?? "");
+  const rows = (grants ?? []) as unknown as { tournament_id: string; match_ids: string[]; courts: string[]; tournaments: { id: string; name: string; status: string } }[];
+
+  const sections = await Promise.all(rows.map(async (g) => {
+    const { data } = await supabase.from("matches").select(MATCH_SELECT).eq("tournament_id", g.tournament_id)
+      .in("status", ["scheduled", "live", "final"]).order("scheduled_at", { nullsFirst: false }).limit(500);
+    // same rule as the database (scorer_covers): listed matches + matches on listed courts; nothing listed = all
+    const everything = !g.match_ids.length && !g.courts.length;
+    const mine = ((data ?? []) as unknown as MatchRow[])
+      .filter((m) => everything || g.match_ids.includes(m.id) || (!!m.court && g.courts.includes(m.court)));
+    return { g, matches: mine };
+  }));
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Scoring" sub="Matches you've been asked to score. Scoring opens when the host starts the event." />
+      {!sections.length && <Empty title="No events to score">A host adds you as a scorer with this Gmail ({me.email}).</Empty>}
+      {sections.map(({ g, matches }) => (
+        <Section key={g.tournament_id} title={g.tournaments.name}>
+          {g.courts.length > 0 && <p className="text-sm text-ink-2">You&apos;re scoring {g.courts.join(" and ")}. The next match on your court appears here when the last one finishes.</p>}
+          {g.tournaments.status !== "live" && <Pill>Not live yet: scoring opens when the host starts it</Pill>}
+          <ScorerMatchList matches={matches.map((m) => ({
+            id: m.id, court: m.court, scheduledAt: m.scheduled_at, status: m.status,
+            score: (m.sets ?? []).map((x) => x.join("-")).join(", "),
+            level: m.tournament_categories?.level ?? null,
+            a: `${m.a1p.full_name} & ${m.a2p.full_name}`, b: `${m.b1p.full_name} & ${m.b2p.full_name}`,
+            label: [m.tournament_categories ? categoryLabel(m.tournament_categories.division, m.tournament_categories.level) : "", m.round_label].filter(Boolean).join(" · "),
+          }))} />
+        </Section>
+      ))}
+    </div>
+  );
+}

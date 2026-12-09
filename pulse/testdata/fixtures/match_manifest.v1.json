@@ -1,0 +1,53 @@
+{
+  "stamp": {
+    "contract": "match_manifest.v1",
+    "match_id": "7d1f4a2e-3b5c-4d6e-8f90-1a2b3c4d5e6f",
+    "code_version": "a1b2c3d",
+    "model_version": null,
+    "config_version": "2026.11.0",
+    "created_at": "2026-12-26T10:00:00+05:30"
+  },
+  "video_uri": "raw/7d1f4a2e-3b5c-4d6e-8f90-1a2b3c4d5e6f/original.mp4",
+  "normalised_uri": "proc/7d1f4a2e-3b5c-4d6e-8f90-1a2b3c4d5e6f/video.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 60.0,
+  "duration_s": 3120.5,
+  "court_id": "0b9c8d7e-6f5a-4b3c-9d2e-1f0a9b8c7d6e",
+  "near_team_at_start": "A",
+  "players": [
+    {
+      "slot": "P1",
+      "player_id": "P00011",
+      "team": "A",
+      "side_role": "R",
+      "handedness": "R"
+    },
+    {
+      "slot": "P2",
+      "player_id": "P00012",
+      "team": "A",
+      "side_role": "D",
+      "handedness": "R"
+    },
+    {
+      "slot": "P3",
+      "player_id": "P00021",
+      "team": "B",
+      "side_role": "R",
+      "handedness": "L"
+    },
+    {
+      "slot": "P4",
+      "player_id": "P00022",
+      "team": "B",
+      "side_role": "D",
+      "handedness": "R"
+    }
+  ],
+  "scoring_format": "one_set",
+  "golden_point": true,
+  "video_offset_ms": 41250,
+  "level": "medium",
+  "spec_flags": []
+}

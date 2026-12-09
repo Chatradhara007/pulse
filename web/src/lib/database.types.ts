@@ -491,6 +491,17 @@ isOneToOne: false
                     "id"?: number,"player_id"?: string,"kind"?: string,"data"?: Json,"created_at"?: string,"read_at"?: string | null
                   }
                   Relationships: []
+                },"tournament_announcements": {
+                  Row: {
+                    "id": string,"tournament_id": string,"posted_by": string | null,"title": string,"body": string,"recipients": number,"created_at": string
+                  }
+                  Insert: {
+                    "id"?: string,"tournament_id": string,"posted_by"?: string | null,"title": string,"body": string,"recipients"?: number,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: string,"tournament_id"?: string,"posted_by"?: string | null,"title"?: string,"body"?: string,"recipients"?: number,"created_at"?: string
+                  }
+                  Relationships: []
                 },"partner_requests": {
                   Row: {
                     "category_id": string,"closed_reason": string | null,"created_at": string,"entry_id": string,"expires_at": string,"from_player": string,"id": string,"responded_at": string | null,"status": Database["public"]['Enums']["request_status"],"to_player": string,"tournament_id": string
@@ -1067,6 +1078,10 @@ isOneToOne: false
 { Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
 "mark_notifications_read":
 { Args: { "p_upto"?: number }; Returns: undefined },
+"post_announcement":
+{ Args: { "p_tournament": string,"p_title": string,"p_body": string }; Returns: number },
+"is_entrant_of":
+{ Args: { "p_tournament": string }; Returns: boolean },
 "player_results_by_level":
 { Args: { "p_level": "beginner" | "medium" | "pro" }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
 "dismiss_claim_candidates":

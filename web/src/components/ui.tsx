@@ -179,10 +179,27 @@ export function Notice({ tone = "warn", title, children }: { tone?: "warn" | "da
   );
 }
 
+const backCls = "-ml-2 inline-flex min-h-9 max-w-full items-center gap-0.5 rounded-lg py-1 pl-1 pr-2.5 text-sm font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink active:scale-[0.97]";
+const chevron = (
+  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+);
+
+/** The one way back, on every page: a chevron and the name of the page it returns to. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return <Link href={href} className={backCls}>{chevron}<span className="truncate">{children}</span></Link>;
+}
+
+/** Same look, for a step inside a flow (no navigation). */
+export function BackButton({ onClick, children = "Back" }: { onClick: () => void; children?: ReactNode }) {
+  return <button type="button" onClick={onClick} className={backCls}>{chevron}<span className="truncate">{children}</span></button>;
+}
+
 export function PageHeader({ title, sub, back, action }: { title: ReactNode; sub?: ReactNode; back?: { href: string; label: string }; action?: ReactNode }) {
   return (
     <header className="space-y-1.5">
-      {back && <Link href={back.href} className="text-sm font-medium text-ink-2 hover:text-ink">← {back.label}</Link>}
+      {back && <BackLink href={back.href}>{back.label}</BackLink>}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[32px]">{title}</h1>
         {action}

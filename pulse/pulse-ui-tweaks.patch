@@ -1,0 +1,39 @@
+diff --git a/web/src/app/host/register/plans.tsx b/web/src/app/host/register/plans.tsx
+index 9a548bf..70e8e05 100644
+--- a/web/src/app/host/register/plans.tsx
++++ b/web/src/app/host/register/plans.tsx
+@@ -111,7 +111,7 @@ function PlanCard({ p, by, signedIn }: { p: Plan; by: (c: string) => Plan | unde
+         {note && <p className="mt-1.5 text-xs text-ink-2 md:mt-2 md:text-sm">{note}</p>}
+       </div>
+ 
+-      <ButtonLink href={href} variant={featured ? "primary" : "secondary"} className="mt-5 min-h-10 w-full rounded-full text-sm font-bold md:mt-6 md:min-h-12 md:text-base">
++      <ButtonLink href={href} variant="primary" className="mt-5 min-h-10 w-full rounded-full text-sm font-bold md:mt-6 md:min-h-12 md:text-base">
+         Choose {p.name}
+       </ButtonLink>
+ 
+diff --git a/web/src/app/login/page.tsx b/web/src/app/login/page.tsx
+index 59e4a37..d716cd1 100644
+--- a/web/src/app/login/page.tsx
++++ b/web/src/app/login/page.tsx
+@@ -31,7 +31,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+   return (
+     <div className="mx-auto max-w-sm space-y-6 pt-6">
+       <div className="space-y-2 text-center">
+-        <span className="mx-auto block h-12 w-12 rounded-full bg-ball ring-4 ring-brand" aria-hidden />
++        <span className="mx-auto block h-12 w-12 rounded-full bg-ball shadow-[inset_-9px_-5px_0_rgba(13,15,17,0.25)]" aria-hidden />
+         <h1 className="text-2xl font-extrabold tracking-tight">Sign in to PULSE</h1>
+         <p className="text-sm text-ink-2">Browse freely. Sign in to register for tournaments, accept partner requests and see your history.</p>
+       </div>
+diff --git a/web/src/app/page.tsx b/web/src/app/page.tsx
+index 7e52e45..a318282 100644
+--- a/web/src/app/page.tsx
++++ b/web/src/app/page.tsx
+@@ -62,7 +62,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
+         { label: "Live now", value: <span className={(live.data?.length ?? 0) > 0 ? "text-live" : undefined}>{live.data?.length ?? 0}</span> },
+       ]} />
+ 
+-      <Section title="Live now" eyebrow={<span className="inline-flex items-center gap-1.5 text-live"><span className="live-dot inline-block h-1.5 w-1.5 rounded-full bg-live" />Updates automatically</span>}>
++      <Section title="Live now">
+         <div className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
+           {([[null, "All sports"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
+             <Link key={label} href={k ? `/?sport=${k}` : "/"} scroll={false} role="tab" aria-selected={sport === k}
