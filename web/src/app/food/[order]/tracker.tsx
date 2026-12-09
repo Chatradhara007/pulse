@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, cx, Notice } from "@/components/ui";
+import { BackLink, Button, Card, cx, Notice } from "@/components/ui";
 import { VegMark } from "@/components/veg-mark";
 import { type OrderLine, type OrderStatus, orderLabel, rupees, STATUS_TEXT, upiLink } from "@/lib/food";
 import { fmtTime } from "@/lib/format";
@@ -53,7 +53,7 @@ export function OrderTracker({ order, code, payFirst }: { order: string; code: s
 
   return (
     <div className="space-y-5 pb-10">
-      <Link href={`/tournaments/${s.tournament.id}/food`} className="text-sm font-medium text-ink-2 hover:text-ink">← Menu</Link>
+      <BackLink href={`/tournaments/${s.tournament.id}/food`}>Menu</BackLink>
 
       <Card className={cx("space-y-1 p-6 text-center", s.status === "ready" && "border-brand")}>
         <p className="text-sm font-semibold text-ink-2">{s.stall.name}</p>

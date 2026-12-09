@@ -1,0 +1,399 @@
+diff --git a/supabase/migrations/20261207000500_host_announcements.sql b/supabase/migrations/20261207000500_host_announcements.sql
+new file mode 100644
+index 0000000..bc21bb1
+--- /dev/null
++++ b/supabase/migrations/20261207000500_host_announcements.sql
+@@ -0,0 +1,84 @@
++-- Host announcements: a host posts a message to everyone registered for their tournament.
++-- Each registered player gets an in-app notification; the full text also lives on the
++-- tournament page (visible to entrants and the host only).
++
++create table public.tournament_announcements (
++  id            uuid primary key default gen_random_uuid(),
++  tournament_id uuid not null references public.tournaments (id) on delete cascade,
++  posted_by     uuid references auth.users (id) on delete set null,
++  title         text not null check (char_length(title) between 1 and 80),
++  body          text not null check (char_length(body) between 1 and 1000),
++  recipients    int  not null default 0,
++  created_at    timestamptz not null default now()
++);
++create index tournament_announcements_recent on public.tournament_announcements (tournament_id, created_at desc);
++
++-- Is the signed-in player registered for this tournament (any live entry)?
++create function public.is_entrant_of(p_tournament uuid)
++returns boolean
++language sql stable security definer set search_path = ''
++as $$
++  select exists (
++    select 1 from public.entrant_players(p_tournament) x
++    join public.players p on p.id = x.player_id
++    where p.user_id = auth.uid())
++$$;
++revoke execute on function public.is_entrant_of(uuid) from public, anon;
++grant execute on function public.is_entrant_of(uuid) to authenticated;
++
++alter table public.tournament_announcements enable row level security;
++create policy "entrants and host read announcements" on public.tournament_announcements for select
++  using (public.hosts_tournament(tournament_id) or public.is_entrant_of(tournament_id));
++revoke insert, update, delete on public.tournament_announcements from anon, authenticated;
++revoke all on public.tournament_announcements from anon;
++
++-- announcement joins the in-app kinds (everything else is unchanged)
++create or replace function public.in_app_kind(p_template text)
++returns boolean language sql immutable as $$
++  select p_template in ('partner_request', 'partner_declined', 'partner_unavailable', 'partner_withdrew',
++                        'registration_confirmed', 'registration_waitlisted', 'waitlist_promoted',
++                        'paired', 'player_replaced', 'announcement')
++$$;
++
++-- Post a message to every player registered for the tournament. Returns how many were notified.
++create function public.post_announcement(p_tournament uuid, p_title text, p_body text)
++returns int
++language plpgsql security definer set search_path = ''
++as $$
++declare
++  t public.tournaments := public.require_host_of(p_tournament, true);
++  v_title text := btrim(coalesce(p_title, ''));
++  v_body  text := btrim(coalesce(p_body, ''));
++  a_id uuid;
++  n int := 0;
++  x record;
++begin
++  if t.status in ('draft', 'cancelled') then
++    raise exception 'Announcements go to registered players, so open the tournament first.' using errcode = 'P0001';
++  end if;
++  if v_title = '' or v_body = '' then
++    raise exception 'Add a title and a message.' using errcode = '22023';
++  end if;
++  if char_length(v_title) > 80 then raise exception 'Keep the title under 80 characters.' using errcode = '22023'; end if;
++  if char_length(v_body) > 1000 then raise exception 'Keep the message under 1000 characters.' using errcode = '22023'; end if;
++  if (select count(*) from public.tournament_announcements
++       where tournament_id = p_tournament and created_at > now() - interval '1 day') >= 10 then
++    raise exception 'That''s 10 announcements today. Please wait before posting another.' using errcode = 'P0001';
++  end if;
++
++  insert into public.tournament_announcements (tournament_id, posted_by, title, body)
++  values (p_tournament, auth.uid(), v_title, v_body) returning id into a_id;
++
++  for x in select player_id from public.entrant_players(p_tournament) loop
++    perform public.enqueue_email(x.player_id, 'announcement', jsonb_build_object(
++      'tournament', t.name, 'tournament_id', t.id, 'announcement_id', a_id,
++      'title', v_title, 'body', left(v_body, 200)));
++    n := n + 1;
++  end loop;
++  update public.tournament_announcements set recipients = n where id = a_id;
++  perform public.write_audit('post_announcement', jsonb_build_object('tournament', t.id, 'announcement', a_id, 'recipients', n));
++  return n;
++end
++$$;
++revoke execute on function public.post_announcement(uuid, text, text) from public, anon;
++grant execute on function public.post_announcement(uuid, text, text) to authenticated;
+diff --git a/supabase/tests/database/27_host_announcements.test.sql b/supabase/tests/database/27_host_announcements.test.sql
+new file mode 100644
+index 0000000..9da2e68
+--- /dev/null
++++ b/supabase/tests/database/27_host_announcements.test.sql
+@@ -0,0 +1,63 @@
++-- 20261207000500: a host's announcement reaches every registered player, and only them.
++begin;
++create extension if not exists pgtap with schema extensions;
++select no_plan();
++
++insert into auth.users (id, email, email_confirmed_at, aud, role) values
++  ('00000000-0000-0000-0000-0000000027b0', 'host27@pgtap.test', now(), 'authenticated', 'authenticated'),
++  ('00000000-0000-0000-0000-0000000027b1', 'other27@pgtap.test', now(), 'authenticated', 'authenticated'),
++  ('00000000-0000-0000-0000-000000002701', 'a1@pgtap27.test', now(), 'authenticated', 'authenticated'),
++  ('00000000-0000-0000-0000-000000002702', 'a2@pgtap27.test', now(), 'authenticated', 'authenticated'),
++  ('00000000-0000-0000-0000-000000002703', 'a3@pgtap27.test', now(), 'authenticated', 'authenticated');
++insert into public.players (id, user_id, full_name, gender) values
++  ('A1', '00000000-0000-0000-0000-000000002701', 'Ann One', 'M'),
++  ('A2', '00000000-0000-0000-0000-000000002702', 'Ann Two', 'M'),
++  ('A3', '00000000-0000-0000-0000-000000002703', 'Ann Three', 'M');
++insert into public.host_grants (email) values ('host27@pgtap.test'), ('other27@pgtap.test');
++insert into public.tournaments (id, name, starts_on, ends_on, host_user, status) values
++  ('27000000-0000-0000-0000-000000000001', 'Announce Cup', current_date + 7, current_date + 8, '00000000-0000-0000-0000-0000000027b0', 'open'),
++  ('27000000-0000-0000-0000-000000000002', 'Draft Cup', current_date + 7, current_date + 8, '00000000-0000-0000-0000-0000000027b0', 'draft');
++insert into public.tournament_categories (id, tournament_id, division, level, max_teams) values
++  ('27000000-0000-0000-0000-0000000000c1', '27000000-0000-0000-0000-000000000001', 'MD', 'beginner', 8);
++create function pg_temp.as_(uuid) returns void language sql as $$
++  select set_config('request.jwt.claims', json_build_object('sub', $1, 'role', 'authenticated')::text, true) $$;
++
++-- A1 + A2 register as a team; A3 isn't registered
++set local role authenticated;
++select pg_temp.as_('00000000-0000-0000-0000-000000002701');
++select lives_ok($$select public.register_team('27000000-0000-0000-0000-0000000000c1', 'A2')$$, 'A1 invites A2');
++select pg_temp.as_('00000000-0000-0000-0000-000000002702');
++select lives_ok($$select public.respond_partner_request((select id from public.partner_requests where to_player = 'A2'), true)$$, 'A2 accepts');
++
++-- a stranger and a plain player cannot post
++select pg_temp.as_('00000000-0000-0000-0000-000000002703');
++select throws_ok($$select public.post_announcement('27000000-0000-0000-0000-000000000001', 'Hi', 'Hello')$$, '42501', null, 'a player cannot post');
++select pg_temp.as_('00000000-0000-0000-0000-0000000027b1');
++select throws_ok($$select public.post_announcement('27000000-0000-0000-0000-000000000001', 'Hi', 'Hello')$$, '42501', null, 'another host cannot post on this tournament');
++
++-- the host can
++select pg_temp.as_('00000000-0000-0000-0000-0000000027b0');
++select throws_ok($$select public.post_announcement('27000000-0000-0000-0000-000000000001', '  ', 'Hello')$$, '22023', null, 'a title is required');
++select throws_ok($$select public.post_announcement('27000000-0000-0000-0000-000000000001', 'Hi', repeat('x', 1001))$$, '22023', null, 'the message has a length cap');
++select throws_ok($$select public.post_announcement('27000000-0000-0000-0000-000000000002', 'Hi', 'Hello')$$, 'P0001', null, 'not on a draft tournament');
++select is(public.post_announcement('27000000-0000-0000-0000-000000000001', 'Court change', 'Day 1 moves to Court 4.'), 2, 'host posts: 2 players notified');
++reset role;
++select is((select count(*)::int from public.notifications where kind = 'announcement' and player_id in ('A1', 'A2')), 2, 'both registered players got a notification');
++select is((select count(*)::int from public.notifications where kind = 'announcement' and player_id = 'A3'), 0, 'the unregistered player did not');
++select is((select data->>'title' from public.notifications where kind = 'announcement' and player_id = 'A1'), 'Court change', 'it carries the title');
++select is((select count(*)::int from public.email_outbox where template = 'announcement'), 0, 'and no email is queued');
++
++-- who can read the text
++set local role authenticated;
++select pg_temp.as_('00000000-0000-0000-0000-000000002701');
++select is((select count(*)::int from public.tournament_announcements), 1, 'a registered player can read it');
++select pg_temp.as_('00000000-0000-0000-0000-000000002703');
++select is((select count(*)::int from public.tournament_announcements), 0, 'an unregistered player cannot');
++select throws_ok($$insert into public.tournament_announcements (tournament_id, title, body) values ('27000000-0000-0000-0000-000000000001', 'x', 'y')$$, '42501', null, 'nobody writes the table directly');
++
++-- ten a day, then stop
++select pg_temp.as_('00000000-0000-0000-0000-0000000027b0');
++select lives_ok($$select public.post_announcement('27000000-0000-0000-0000-000000000001', 'n', 'm') from generate_series(1, 9)$$, 'nine more is fine');
++select throws_ok($$select public.post_announcement('27000000-0000-0000-0000-000000000001', 'n', 'm')$$, 'P0001', null, 'the eleventh in a day is refused');
++select finish();
++rollback;
+diff --git a/web/src/app/host/t/[id]/announce.tsx b/web/src/app/host/t/[id]/announce.tsx
+new file mode 100644
+index 0000000..8d528a4
+--- /dev/null
++++ b/web/src/app/host/t/[id]/announce.tsx
+@@ -0,0 +1,44 @@
++"use client";
++
++import { useState } from "react";
++import { Button, Card, Field, inputCls, Notice } from "@/components/ui";
++import { useRpc } from "@/lib/use-rpc";
++
++/** The host writes a message; every player registered for the tournament gets it as a notification. */
++export function AnnounceForm({ tournamentId, entrants }: { tournamentId: string; entrants: number }) {
++  const { run, busy, error } = useRpc();
++  const [title, setTitle] = useState("");
++  const [body, setBody] = useState("");
++  const [sent, setSent] = useState<number | null>(null);
++
++  async function send() {
++    setSent(null);
++    const r = await run("post_announcement", { p_tournament: tournamentId, p_title: title, p_body: body });
++    if (r.ok) { setSent(Number(r.data ?? 0)); setTitle(""); setBody(""); }
++  }
++
++  return (
++    <Card className="space-y-4 p-5">
++      <div>
++        <h2 className="text-[17px] font-bold">Send an announcement</h2>
++        <p className="text-sm text-ink-2">
++          Goes to everyone registered ({entrants} {entrants === 1 ? "player" : "players"}) as a notification in Pulse,
++          and stays on the tournament page for them to read again.
++        </p>
++      </div>
++      {error && <Notice tone="danger">{error}</Notice>}
++      {sent !== null && <Notice tone="brand">Sent to {sent} {sent === 1 ? "player" : "players"}.</Notice>}
++      <Field label="Title" hint={`${title.length}/80`}>
++        <input className={inputCls} value={title} maxLength={80} placeholder="Day 1 moved to Court 4" onChange={(e) => setTitle(e.target.value)} />
++      </Field>
++      <Field label="Message" hint={`${body.length}/1000`}>
++        <textarea className={`${inputCls} min-h-28`} value={body} maxLength={1000} placeholder="Matches start at 8:00 AM. Please arrive 20 minutes early."
++          onChange={(e) => setBody(e.target.value)} />
++      </Field>
++      <Button disabled={!!busy || !title.trim() || !body.trim() || entrants === 0} onClick={() => void send()}>
++        {busy ? "Sending…" : `Send to ${entrants} ${entrants === 1 ? "player" : "players"}`}
++      </Button>
++      {entrants === 0 && <p className="text-sm text-ink-3">Nobody has registered yet, so there is no one to send to.</p>}
++    </Card>
++  );
++}
+diff --git a/web/src/app/host/t/[id]/page.tsx b/web/src/app/host/t/[id]/page.tsx
+index 8386c03..7d1bcd1 100644
+--- a/web/src/app/host/t/[id]/page.tsx
++++ b/web/src/app/host/t/[id]/page.tsx
+@@ -5,13 +5,14 @@ import { NotAllowed } from "@/components/not-allowed";
+ import { ButtonLink, Card, cx, LevelBadge, LiveBadge, Notice, Pill, Section, Stat } from "@/components/ui";
+ import { getUserId, getWhoami } from "@/lib/auth";
+ import {
+-  categoryLabel, DIVISION_LABEL, type Division, fmtDateRange, fmtRating, fmtTime, type Level, LEVEL_ORDER, STATUS_LABEL,
++  categoryLabel, DIVISION_LABEL, type Division, fmtDateRange, fmtDateTime, fmtRating, fmtTime, type Level, LEVEL_ORDER, STATUS_LABEL,
+ } from "@/lib/format";
+ import { MATCH_SELECT, type MatchRow, type Scoring, sideName } from "@/lib/queries";
+ import { createClient } from "@/lib/supabase/server";
+ import { AddCategory, CategoryControls, DeleteMatch, DetailsEditor, EntryWithdraw, MatchCreator, PairPool, StatusControls } from "./controls";
+ import { SportPill } from "@/components/tournament-card";
+ import { type PbSystem, pbRules, systemLabel } from "@/lib/pickleball";
++import { AnnounceForm } from "./announce";
+ import { Brands, type Sponsor } from "./brands";
+ import { FoodPartners, type HostInvite, type HostStall } from "./food";
+ import { AddSingle, ExtraBrackets, LadderAdmin, LeagueAdmin, SocialAdmin } from "./pb-formats";
+@@ -37,6 +38,7 @@ const PB_FORMAT_LABEL: Record<string, string> = {
+ const TABS = [
+   ["overview", "Overview", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"],
+   ["entrants", "Teams", "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.8-3.5 3.5-5.5 6.5-5.5s5.7 2 6.5 5.5M17 11a2.5 2.5 0 1 0 0-5M17.5 14.5c2.2.3 3.6 1.9 4 4"],
++  ["announce", "Announce", "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"],
+   ["draw", "Draw", "M4 5h5v5H4zM4 14h5v5H4zM9 7.5h4v9H9M13 12h7"],
+   ["matchday", "Match day", "M3 5h18v14H3zM12 5v14M3 12h18"],
+   ["formats", "Match formats", "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4"],
+@@ -149,6 +151,12 @@ export default async function ManageTournament({ params, searchParams }: PagePro
+   const played = playable.filter((m) => m.status === "final").length;
+   const liveNow = playable.filter((m) => m.status === "live");
+   const confirmedTeams = all.filter((e) => e.status === "confirmed").length;
++  // everyone the announcement will reach: players on a live entry
++  const announceTo = new Set(all.filter((e) => ["confirmed", "waitlisted", "solo_pool", "pending_partner"].includes(e.status))
++    .flatMap((e) => e.entry_players.filter((p) => p.active).map((p) => p.player_id))).size;
++  const sentAnnouncements = tab === "announce"
++    ? await supabase.from("tournament_announcements").select("id, title, body, recipients, created_at").eq("tournament_id", id).order("created_at", { ascending: false }).limit(20)
++    : { data: [] as { id: string; title: string; body: string; recipients: number; created_at: string }[] };
+   const published = drawList.filter((d) => d.status === "published").length;
+   const step = stepIndex(t.status, published);
+   const now = Date.now();
+@@ -327,6 +335,26 @@ export default async function ManageTournament({ params, searchParams }: PagePro
+         </div>
+       )}
+ 
++      {tab === "announce" && (
++        <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
++          <AnnounceForm tournamentId={t.id} entrants={announceTo} />
++          <Card className="space-y-3 p-5">
++            <h2 className="text-[17px] font-bold">Sent so far</h2>
++            {(sentAnnouncements.data ?? []).length === 0 ? <p className="text-sm text-ink-2">Nothing yet. Your announcements will be listed here.</p> : (
++              <ul className="space-y-3">
++                {(sentAnnouncements.data ?? []).map((a) => (
++                  <li key={a.id} className="rounded-xl border border-line p-3">
++                    <p className="font-semibold">{a.title}</p>
++                    <p className="mt-0.5 whitespace-pre-line text-sm text-ink-2">{a.body}</p>
++                    <p className="mt-1.5 text-xs text-ink-3">{fmtDateTime(a.created_at)} · sent to {a.recipients} {a.recipients === 1 ? "player" : "players"}</p>
++                  </li>
++                ))}
++              </ul>
++            )}
++          </Card>
++        </div>
++      )}
++
+       {tab === "staff" && (
+         <div className="space-y-4">
+           <CourtsEditor tournamentId={t.id} courts={courts.data ?? []} streamUrl={t.stream_url} />
+diff --git a/web/src/app/tournaments/[id]/page.tsx b/web/src/app/tournaments/[id]/page.tsx
+index 6a19400..0416095 100644
+--- a/web/src/app/tournaments/[id]/page.tsx
++++ b/web/src/app/tournaments/[id]/page.tsx
+@@ -10,7 +10,7 @@ import { getWhoami } from "@/lib/auth";
+ import { SportPill } from "@/components/tournament-card";
+ import { type PbSystem, systemLabel } from "@/lib/pickleball";
+ import {
+-  categoryLabel, DIVISION_LABEL, type Division, divisionAllows, fmtDate, genderOnly, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
++  categoryLabel, DIVISION_LABEL, type Division, divisionAllows, fmtDate, fmtDateTime, genderOnly, fmtDateRange, fmtRating, type Level, LEVEL_ORDER, STATUS_LABEL,
+ } from "@/lib/format";
+ import { MATCH_SELECT, type MatchRow, type Scoring, sidePlayers } from "@/lib/queries";
+ import { RATINGS_PUBLIC } from "@/lib/flags";
+@@ -48,7 +48,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+     .eq("id", id).maybeSingle();
+   if (!t) notFound();
+ 
+-  const [cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }] = await Promise.all([
++  const [cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }, announcements] = await Promise.all([
+     supabase.from("tournament_categories").select("id, division, level, max_teams, entry_fee, format, scoring, ladder_range").eq("tournament_id", id),
+     supabase.from("entries")
+       .select("id, category_id, status, created_at, entry_players(player_id, active, players(id, full_name))")
+@@ -61,6 +61,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+     supabase.from("tournament_sponsors")
+       .select("id, brand_name, tier, logo_url, website, tagline").eq("tournament_id", id).eq("status", "accepted").order("sort"),
+     supabase.from("food_stalls").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("accepting", true),
++    // only entrants and the host can read these (row-level security), so everyone else gets none
++    supabase.from("tournament_announcements").select("id, title, body, created_at").eq("tournament_id", id).order("created_at", { ascending: false }).limit(10),
+   ]);
+ 
+   const categories = ((cats.data ?? []) as Cat[]).sort((a, b) =>
+@@ -264,6 +266,21 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+         <Notice tone="danger" title="This tournament was cancelled">{t.cancel_reason}</Notice>
+       )}
+ 
++      {(announcements.data ?? []).length > 0 && (
++        <section id="announcements" className="scroll-mt-24 space-y-2">
++          <h2 className="text-lg font-bold tracking-tight">From the host</h2>
++          <div className="space-y-2">
++            {(announcements.data ?? []).map((a, i) => (
++              <Card key={a.id} className={`space-y-1 p-4 ${i === 0 ? "border-brand/40 bg-brand-soft/40" : ""}`}>
++                <p className="font-semibold">{a.title}</p>
++                <p className="whitespace-pre-line text-sm text-ink-2">{a.body}</p>
++                <p className="text-xs text-ink-3">{fmtDateTime(a.created_at)}</p>
++              </Card>
++            ))}
++          </div>
++        </section>
++      )}
++
+       <TournamentLive
+         tournamentId={t.id}
+         status={t.status}
+diff --git a/web/src/lib/database.types.ts b/web/src/lib/database.types.ts
+index 2dbc0fb..86d8f61 100644
+--- a/web/src/lib/database.types.ts
++++ b/web/src/lib/database.types.ts
+@@ -491,6 +491,17 @@ isOneToOne: false
+                     "id"?: number,"player_id"?: string,"kind"?: string,"data"?: Json,"created_at"?: string,"read_at"?: string | null
+                   }
+                   Relationships: []
++                },"tournament_announcements": {
++                  Row: {
++                    "id": string,"tournament_id": string,"posted_by": string | null,"title": string,"body": string,"recipients": number,"created_at": string
++                  }
++                  Insert: {
++                    "id"?: string,"tournament_id": string,"posted_by"?: string | null,"title": string,"body": string,"recipients"?: number,"created_at"?: string
++                  }
++                  Update: {
++                    "id"?: string,"tournament_id"?: string,"posted_by"?: string | null,"title"?: string,"body"?: string,"recipients"?: number,"created_at"?: string
++                  }
++                  Relationships: []
+                 },"partner_requests": {
+                   Row: {
+                     "category_id": string,"closed_reason": string | null,"created_at": string,"entry_id": string,"expires_at": string,"from_player": string,"id": string,"responded_at": string | null,"status": Database["public"]['Enums']["request_status"],"to_player": string,"tournament_id": string
+@@ -1067,6 +1078,10 @@ isOneToOne: false
+ { Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
+ "mark_notifications_read":
+ { Args: { "p_upto"?: number }; Returns: undefined },
++"post_announcement":
++{ Args: { "p_tournament": string,"p_title": string,"p_body": string }; Returns: number },
++"is_entrant_of":
++{ Args: { "p_tournament": string }; Returns: boolean },
+ "player_results_by_level":
+ { Args: { "p_level": "beginner" | "medium" | "pro" }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
+ "dismiss_claim_candidates":
+diff --git a/web/src/lib/format.ts b/web/src/lib/format.ts
+index 82ada6a..756ef16 100644
+--- a/web/src/lib/format.ts
++++ b/web/src/lib/format.ts
+@@ -71,6 +71,9 @@ export function fmtTime(d: string | null | undefined) {
+   return new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: TZ });
+ }
+ 
++/** "7 Dec 2026 · 8:30 pm" for a timestamp. */
++export const fmtDateTime = (d: string) => `${fmtDate(d)} · ${fmtTime(d)}`;
++
+ /** "1 category", "4 categories". */
+ export const plural = (n: number | null | undefined, one: string, many = `${one}s`) => {
+   const v = n ?? 0;
+diff --git a/web/src/lib/notifications.ts b/web/src/lib/notifications.ts
+index 3e6a5ed..f345098 100644
+--- a/web/src/lib/notifications.ts
++++ b/web/src/lib/notifications.ts
+@@ -11,7 +11,7 @@ export function describeNotice(n: NoticeRow): { title: string; body: string; hre
+     case "partner_declined":
+       return { title: `${d.partner} declined your invite`, body: `${d.category} at ${t}. Pick another partner or join the random-teammate pool.`, href: "/me#registrations" };
+     case "partner_unavailable":
+-      return { title: `${d.partner} joined another team`, body: `Your invite for ${t} was closed, so you're free to enter again.`, href: d.tournament_id ? `/tournaments/${d.tournament_id}/register` : "/tournaments" };
++      return { title: `${d.partner} accepted another team's invite`, body: `Your invite for ${d.category} at ${t} was closed. Choose another partner to stay in.`, href: d.tournament_id ? `/tournaments/${d.tournament_id}/register` : "/tournaments" };
+     case "partner_withdrew":
+       return { title: `${d.partner} withdrew your team`, body: `From ${t}. If registration is still open, you can enter again with someone else.`, href: "/me#registrations" };
+     case "registration_confirmed":
+@@ -24,6 +24,8 @@ export function describeNotice(n: NoticeRow): { title: string; body: string; hre
+       return { title: `You have a teammate: ${t}`, body: `You're paired with ${d.partner} for ${d.category}.`, href: "/me#registrations" };
+     case "player_replaced":
+       return { title: `Team change: ${t}`, body: `For ${d.category}, ${d.out} was replaced by ${d.in}.`, href: at };
++    case "announcement":
++      return { title: `${t}: ${d.title}`, body: d.body ?? "", href: d.tournament_id ? `/tournaments/${d.tournament_id}#announcements` : "/me" };
+     default:
+       return { title: "Update", body: t, href: "/me" };
+   }

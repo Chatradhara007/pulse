@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Avatar, Card, cx, Empty, inputCls, Notice, PageHeader, Pill } from "@/components/ui";
+import { CountUp } from "@/components/count-up";
+import { Avatar, Card, cx, Empty, inputCls, PageHeader, Pill } from "@/components/ui";
 import { RATINGS_PUBLIC } from "@/lib/flags";
 import {
   type Division, fmtDate, fmtRating, type Level, plural, ratingRange, SEEDABLE_SD,
@@ -7,6 +8,8 @@ import {
 import { type ResultRow, type ResultTotals, resultTableFromTotals } from "@/lib/results";
 import { asSport, type Sport, SPORT_LABEL, SPORTS } from "@/lib/sports";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
+import { cachedPublic } from "@/lib/public-cache";
 
 export const metadata = { title: "Leaderboard" };
 
@@ -39,18 +42,27 @@ const GROUPS = [
   { key: "all", label: "All players" },
 ] as const;
 
+type Sb = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>;
+
+async function loadResults(supabase: Sb, sport: Sport) {
+  const [res, cnt] = await Promise.all([
+    supabase.rpc("player_results", { p_sport: sport }),
+    supabase.from("matches").select("id, tournaments!inner(sport, is_test)", { count: "exact", head: true })
+      .eq("status", "final").eq("tournaments.sport", sport).eq("tournaments.is_test", false),
+  ]);
+  if (res.error || cnt.error) throw res.error ?? cnt.error;
+  return { data: res.data, count: cnt.count };
+}
+
 async function ResultsBoard({ searchParams, sport }: PageProps<"/leaderboard"> & { sport: Sport }) {
   const sp = await searchParams;
   // old links used ?d=MD / ?d=WD
   const raw = sp.g ?? (sp.d === "WD" ? "F" : sp.d === "MD" ? "M" : undefined);
   const g = GROUPS.find((x) => x.key === raw)?.key ?? "M";
   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
-  const supabase = await createClient();
-  const [{ data }, { count }] = await Promise.all([
-    supabase.rpc("player_results", { p_sport: sport }),
-    supabase.from("matches").select("id, tournaments!inner(sport, is_test)", { count: "exact", head: true })
-      .eq("status", "final").eq("tournaments.sport", sport).eq("tournaments.is_test", false),
-  ]);
+  // results are the same for everyone: shared and cached for 60 s
+  const { data, count } = await cachedPublic(["results", sport], 60, (sb) => loadResults(sb, sport))
+    .catch(async () => loadResults(await createClient(), sport));
   const table = resultTableFromTotals((data ?? []) as ResultTotals[]);
   const ranked = table.filter((r) => g === "all" || r.gender === g);
   const shown = q ? ranked.filter((r) => r.name.toLowerCase().includes(q)) : ranked;
@@ -119,8 +131,8 @@ function Podium({ rows }: { rows: ResultRow[] }) {
   return (
     <div className="grid grid-cols-3 items-end gap-2 md:gap-4">
       {order.map((r, i) => (
-        <Link key={r.id} href={`/players/${r.id}`}
-          className={cx("flex flex-col items-center rounded-2xl border bg-surface px-2 text-center transition hover:border-brand/60",
+        <Link key={r.id} href={`/players/${r.id}`} style={{ "--i": [0, 2, 1][i] } as React.CSSProperties}
+          className={cx("rise flex flex-col items-center rounded-2xl border bg-surface px-2 text-center transition hover:border-brand/60",
             place[i] === 1 ? "border-brand/50 py-6 md:py-8" : "border-line py-4 md:py-5")}>
           <span className={cx("score mb-2 text-sm font-bold", place[i] === 1 ? "text-brand" : "text-ink-3")}>#{place[i]}</span>
           <Avatar name={r.name} size={place[i] === 1 ? 64 : 48} />
@@ -219,56 +231,36 @@ async function RatingBoard({ searchParams }: PageProps<"/leaderboard">) {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Leaderboard" sub={run ? `Updated ${fmtDate(run.finished_at)} · ${plural(run.n_matches ?? 0, "rated match", "rated matches")}` : undefined} />
+      <PageHeader title="Leaderboard" sub={run ? (q
+        ? `Updated ${fmtDate(run.finished_at)}`
+        : `${plural(board.length, "player")} rated ${lv} · ${plural(run.n_matches ?? 0, "rated match", "rated matches")} · updated ${fmtDate(run.finished_at)}`) : undefined} />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <SportTabs sport="padel" />
-        <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Players">
-          {GENDER_TABS.map((x) => (
-            <Link key={x.d} href={`/leaderboard?d=${x.d}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={d === x.d}
-              className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
-                d === x.d ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
-              {x.label}
-            </Link>
-          ))}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SportTabs sport="padel" />
+          <form className="w-full sm:w-60" action="/leaderboard">
+            <input type="hidden" name="d" value={d} />
+            <input type="hidden" name="l" value={lv} />
+            <input name="q" defaultValue={q} placeholder="Search players" className={cx(inputCls, "min-h-10")} aria-label="Search players" />
+          </form>
         </div>
-        <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Level">
-          {LEVELS.map((x) => (
-            <Link key={x} href={`/leaderboard?d=${d}&l=${x}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={lv === x}
-              className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
-                lv === x ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
-              {x}
-            </Link>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented label="Players" items={GENDER_TABS.map((x) => ({
+            key: x.d, text: x.label, active: d === x.d, href: `/leaderboard?d=${x.d}${q ? `&q=${encodeURIComponent(q)}` : ""}` }))} />
+          <Segmented label="Level" items={LEVELS.map((x) => ({
+            key: x, text: x, active: lv === x, href: `/leaderboard?d=${d}&l=${x}${q ? `&q=${encodeURIComponent(q)}` : ""}` }))} />
         </div>
-        <form className="min-w-56 flex-1" action="/leaderboard">
-          <input type="hidden" name="d" value={d} />
-          <input type="hidden" name="l" value={lv} />
-          <input name="q" defaultValue={q} placeholder="Search players" className={inputCls} aria-label="Search players" />
-        </form>
+        <p className="text-xs text-ink-3">
+          Ranked within {lv} only. Levels are rated separately, so ratings don&apos;t compare across them.
+          {allProvisional && <> <Pill tone="warn">Early days</Pill> Ranges are wide until more matches are played.</>}
+        </p>
       </div>
-
-      <p className="text-sm text-ink-2">Ranked within {lv} only. Each level is rated on its own, so a rating here is not comparable with a rating in another level.</p>
-
-      {board.length > 0 && !q && (
-        <div className="grid grid-cols-3 gap-2 md:gap-3">
-          <Stat label={`Rated ${lv}`} value={String(board.length)} />
-          <Stat label="Top rating" value={fmtRating(board[0]!.rating)} />
-          <Stat label="Rated matches" value={String(run?.n_matches ?? 0)} />
-        </div>
-      )}
-
-      {allProvisional && (
-        <Notice tone="warn" title="Early days">
-          Every rating in this level is still provisional: few matches so far, so the ranges are wide. They tighten with each event.
-        </Notice>
-      )}
 
       {!q && board.length >= 3 && <RatingPodium rows={board.slice(0, 3)} />}
 
       {board.length ? (board.length > 3 || q) && (
         <Card className="divide-y divide-line overflow-hidden">
-          {(q ? board : board.slice(3)).map((r) => <RatingLine key={r.id} r={r} lo={lo} hi={hi} />)}
+          {(q ? board : board.slice(3)).map((r, i) => <RatingLine key={r.id} r={r} lo={lo} hi={hi} i={i} />)}
         </Card>
       ) : <Empty title={q ? `No rated players match “${q}”` : `No rated ${lv} players yet`}>Players appear here after their first rated tournament.</Empty>}
     </div>
@@ -283,31 +275,38 @@ type BoardRow = {
 const rankLabel = (r: BoardRow) => `${r.tied ? "=" : ""}${r.rank}`;
 const recordLabel = (r: BoardRow) => (r.won == null ? plural(r.matches, "match", "matches") : `${r.won}–${r.lost} · ${r.winPct}% won`);
 
-function Stat({ label, value }: { label: string; value: string }) {
+/** A compact segmented switch: the small sibling of SportTabs. */
+function Segmented({ label, items }: { label: string; items: { key: string; text: string; active: boolean; href: string }[] }) {
   return (
-    <Card className="px-4 py-3">
-      <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-ink-3">{label}</p>
-      <p className="score text-2xl font-bold md:text-3xl">{value}</p>
-    </Card>
+    <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="tablist" aria-label={label}>
+      {items.map((x) => (
+        <Link key={x.key} href={x.href} role="tab" aria-selected={x.active}
+          className={cx("inline-flex min-h-8 items-center rounded-md px-3 text-[13px] font-semibold transition",
+            x.active ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
+          {x.text}
+        </Link>
+      ))}
+    </div>
   );
 }
 
 function RatingPodium({ rows }: { rows: BoardRow[] }) {
   const order = [rows[1]!, rows[0]!, rows[2]!];   // the leader stands in the middle
+  const entrance = [0, 2, 1];                      // ...and arrives last
   return (
     <div className="grid grid-cols-3 items-end gap-2 md:gap-4">
       {order.map((r, i) => {
         const first = i === 1;
         return (
-          <Link key={r.id} href={`/players/${r.id}`}
-            className={cx("relative flex flex-col items-center overflow-hidden rounded-2xl border bg-surface px-2 text-center transition hover:-translate-y-0.5 hover:border-brand/60",
+          <Link key={r.id} href={`/players/${r.id}`} title={`Likely ${ratingRange(r.rating, r.sd)}`}
+            style={{ "--i": entrance[i] } as React.CSSProperties}
+            className={cx("rise relative flex flex-col items-center overflow-hidden rounded-2xl border bg-surface px-2 text-center transition hover:-translate-y-0.5 hover:border-brand/60",
               first ? "border-brand/60 bg-brand-soft/40 py-6 md:py-8" : "border-line py-4 md:py-5")}>
             <span className={cx("score mb-2 grid h-8 w-8 place-items-center rounded-full text-sm font-bold",
               first ? "bg-brand text-brand-ink" : "bg-surface-2 text-ink-2")}>{rankLabel(r)}</span>
             <Avatar name={r.name} size={first ? 68 : 50} />
             <span className="mt-2 line-clamp-2 text-sm font-semibold md:text-base">{r.name}</span>
-            <span className={cx("score mt-1 font-bold leading-none", first ? "text-4xl text-brand md:text-5xl" : "text-3xl md:text-4xl")}>{fmtRating(r.rating)}</span>
-            <span className="score mt-1 text-xs text-ink-3">{ratingRange(r.rating, r.sd)}</span>
+            <span className={cx("score mt-1 font-bold leading-none", first ? "text-4xl text-brand md:text-5xl" : "text-3xl md:text-4xl")}><CountUp value={r.rating} /></span>
             <span className="mt-1.5 text-[11px] text-ink-2">{recordLabel(r)}</span>
           </Link>
         );
@@ -317,11 +316,12 @@ function RatingPodium({ rows }: { rows: BoardRow[] }) {
 }
 
 /** One player: rank, name and record, a bar showing where the likely range sits in this level, the rating. */
-function RatingLine({ r, lo, hi }: { r: BoardRow; lo: number; hi: number }) {
+function RatingLine({ r, lo, hi, i }: { r: BoardRow; lo: number; hi: number; i: number }) {
   const span = Math.max(0.01, hi - lo);
   const pos = (v: number) => `${Math.min(100, Math.max(0, ((v - lo) / span) * 100))}%`;
   return (
-    <Link href={`/players/${r.id}`} className="grid grid-cols-[2.5rem_2.25rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 hover:bg-surface-2 md:grid-cols-[2.5rem_2.25rem_minmax(0,1fr)_minmax(0,11rem)_auto]">
+    <Link href={`/players/${r.id}`} style={{ "--i": Math.min(i, 10) + 3 } as React.CSSProperties}
+      className="rise grid grid-cols-[2.5rem_2.25rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-2 md:grid-cols-[2.5rem_2.25rem_minmax(0,1fr)_minmax(0,11rem)_auto]">
       <span className="score text-right text-xl font-bold text-ink-3">{rankLabel(r)}</span>
       <Avatar name={r.name} size={36} />
       <span className="min-w-0">
@@ -333,8 +333,8 @@ function RatingLine({ r, lo, hi }: { r: BoardRow; lo: number; hi: number }) {
         </span>
       </span>
       <span className="relative hidden h-2 rounded-full bg-surface-2 md:block" aria-hidden>
-        <span className="absolute inset-y-0 rounded-full bg-brand/30" style={{ left: pos(r.rating - r.sd), width: `calc(${pos(r.rating + r.sd)} - ${pos(r.rating - r.sd)})` }} />
-        <span className="absolute -top-1 h-4 w-1 -translate-x-1/2 rounded bg-brand" style={{ left: pos(r.rating) }} />
+        <span className="grow absolute inset-y-0 rounded-full bg-brand/30" style={{ left: pos(r.rating - r.sd), width: `calc(${pos(r.rating + r.sd)} - ${pos(r.rating - r.sd)})` }} />
+        <span className="fade absolute -top-1 h-4 w-1 -translate-x-1/2 rounded bg-brand" style={{ left: pos(r.rating) }} />
       </span>
       <span className="text-right">
         <span className="score block text-2xl font-bold leading-none">{fmtRating(r.rating)}</span>

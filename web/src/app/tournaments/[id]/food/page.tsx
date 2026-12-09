@@ -28,7 +28,7 @@ export default async function FoodPage({ params }: PageProps<"/tournaments/[id]/
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-32">
-      <PageHeader title="Food & drinks" sub={t.name} back={{ href: `/tournaments/${t.id}`, label: "Back to the tournament" }} />
+      <PageHeader title="Food & drinks" sub={t.name} back={{ href: `/tournaments/${t.id}`, label: t.name }} />
       {closed || !list.length ? (
         <Empty title={closed ? "Food ordering has closed" : "No menu yet"}>
           {closed ? "This event is over." : "The organiser hasn't added a food stall for this event yet."}

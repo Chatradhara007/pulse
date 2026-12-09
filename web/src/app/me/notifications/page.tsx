@@ -1,12 +1,30 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Card, cx, Empty, PageHeader } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
 import { describeNotice, type NoticeRow } from "@/lib/notifications";
 import { createClient } from "@/lib/supabase/server";
 import { MarkRead } from "./mark-read";
+import { NotificationList, type NoticeItem } from "./list";
 
 export const metadata = { title: "Notifications" };
+
+/** Relative time and Today / Yesterday / Earlier groups, worked out on the server in India time. */
+function toItems(rows: NoticeRow[]): NoticeItem[] {
+  const now = Date.now();
+  const dayKey = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const today = dayKey(new Date(now));
+  const yesterday = dayKey(new Date(now - 86_400_000));
+  return rows.map((n) => {
+    const at = new Date(n.created_at);
+    const mins = Math.max(0, Math.round((now - at.getTime()) / 60_000));
+    const key = dayKey(at);
+    const when = mins < 1 ? "Just now" : mins < 60 ? `${mins} min ago` : mins < 360 ? `${Math.round(mins / 60)} h ago`
+      : at.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+    return { id: n.id, kind: n.kind, ...describeNotice(n), when, unread: !n.read_at,
+      group: key === today ? "Today" : key === yesterday ? "Yesterday" : "Earlier" };
+  });
+
+}
 
 export default async function NotificationsPage() {
   const me = await getWhoami();
@@ -18,33 +36,17 @@ export default async function NotificationsPage() {
     .select("id, kind, data, created_at, read_at").order("created_at", { ascending: false }).limit(50);
   const rows = (data ?? []) as unknown as NoticeRow[];
   const newest = rows.find((r) => !r.read_at)?.id ?? null;
+  // Opening the list reads everything in it. Saved here on the server before the page is sent,
+  // so the bell is already clear when it next checks; this view still highlights what was new.
+  if (newest !== null) await supabase.rpc("mark_notifications_read", { p_upto: rows[0].id });
+
+  const items = toItems(rows);
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
-      <PageHeader back={{ href: "/me", label: "Me" }} title="Notifications" />
+      <PageHeader back={{ href: "/", label: "Home" }} title="Notifications" />
       {newest !== null && <MarkRead upto={rows[0].id} />}
-      {rows.length === 0 ? (
-        <Empty title="Nothing yet">Partner invites and registration updates show up here.</Empty>
-      ) : (
-        <Card className="divide-y divide-line">
-          {rows.map((n) => {
-            const x = describeNotice(n);
-            return (
-              <Link key={n.id} href={x.href} className="flex gap-3 p-4 transition hover:bg-surface-2">
-                <span className={cx("mt-2 h-2 w-2 shrink-0 rounded-full", n.read_at ? "bg-transparent" : "bg-brand")} aria-hidden />
-                <span className="min-w-0">
-                  <span className={cx("block text-[15px]", n.read_at ? "font-medium" : "font-bold")}>{x.title}</span>
-                  <span className="block text-sm text-ink-2">{x.body}</span>
-                  <span className="mt-1 block text-xs text-ink-3">
-                    {new Date(n.created_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
-                    {!n.read_at && <span className="sr-only"> · unread</span>}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-        </Card>
-      )}
+      <NotificationList initial={items} />
     </div>
   );
 }

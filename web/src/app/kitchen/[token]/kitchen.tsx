@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, cx, inputCls, Notice } from "@/components/ui";
+import { BackLink, Button, cx, inputCls, Notice } from "@/components/ui";
 import { VegMark } from "@/components/veg-mark";
 import { type FoodOrder, type OrderStatus, orderLabel, rupees } from "@/lib/food";
 import { fmtTime } from "@/lib/format";
@@ -171,7 +171,7 @@ export function Kitchen({ token }: { token: string }) {
       {board.stall.paused_by_host && (
         <Notice title="The organiser paused food orders">New orders are stopped for every stall right now. They'll reopen when the organiser resumes, or tap the button above to reopen yours.</Notice>
       )}
-      {owner && <a href="/partner" className="inline-block text-sm font-medium text-ink-2 hover:text-ink">← My events</a>}
+      {owner && <BackLink href="/partner">My events</BackLink>}
 
       <div className="flex gap-1 border-b border-line">
         {(["orders", "menu"] as const).map((v) => (

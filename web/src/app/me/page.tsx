@@ -10,7 +10,7 @@ import { RATINGS_PUBLIC } from "@/lib/flags";
 import { createClient } from "@/lib/supabase/server";
 import { ClaimCard, RequestActions, WithdrawButton } from "./actions";
 
-export const metadata = { title: "Me" };
+export const metadata = { title: "Profile" };
 
 type MyEntry = {
   id: string; status: string; created_at: string;

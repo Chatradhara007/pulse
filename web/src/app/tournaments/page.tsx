@@ -3,6 +3,8 @@ import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/compone
 import { ButtonLink, cx, Empty, PageHeader } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/public";
+import { cachedPublic } from "@/lib/public-cache";
 import { asSport, SPORT_LABEL, SPORTS } from "@/lib/sports";
 
 export const metadata = { title: "Tournaments" };
@@ -13,21 +15,27 @@ const TABS = [
   { key: "past", label: "Past" },
 ] as const;
 
-export default async function TournamentsPage({ searchParams }: PageProps<"/tournaments">) {
-  const sp = await searchParams;
-  const me = await getWhoami();
-  const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "upcoming";
-  const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
+type Sb = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>;
 
-  const sport = asSport(sp.sport);
+async function listTournaments(supabase: Sb, tab: string, sport: ReturnType<typeof asSport>, today: string) {
   let q = supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("is_test", false);
   if (sport) q = q.eq("sport", sport);
   if (tab === "upcoming") q = q.in("status", ["open", "closed"]).gte("ends_on", today).order("starts_on");
   if (tab === "live") q = q.eq("status", "live").order("starts_on");
   if (tab === "past") q = q.in("status", ["completed", "submitted"]).order("starts_on", { ascending: false });
-  const { data } = await q.limit(100);
-  const rows = (data ?? []) as TournamentRow[];
+  const { data, error } = await q.limit(100);
+  if (error) throw error;
+  return (data ?? []) as TournamentRow[];
+}
+
+export default async function TournamentsPage({ searchParams }: PageProps<"/tournaments">) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [sp, me] = await Promise.all([searchParams, getWhoami()]);
+  const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "upcoming";
+  const sport = asSport(sp.sport);
+  // the list is the same for everyone: shared and cached for 30 s
+  const rows = await cachedPublic(["tournaments", tab, sport, today], 30, (sb) => listTournaments(sb, tab, sport, today))
+    .catch(async () => listTournaments(await createClient(), tab, sport, today));
 
   return (
     <div className="space-y-5">
@@ -55,7 +63,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/tour
         </div>
       </div>
       {rows.length ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rows.map((t) => <TournamentCard key={t.id} t={t} showSport={!sport} />)}</div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{rows.map((t, i) => <TournamentCard key={t.id} t={t} showSport={!sport} index={i} />)}</div>
       ) : (
         <Empty title={`${tab === "live" ? "Nothing live right now" : tab === "past" ? "No past tournaments yet" : "No upcoming tournaments yet"}${sport ? ` for ${SPORT_LABEL[sport]}` : ""}`}>
           {tab === "upcoming" ? "Hosts publish events here when registration opens." : undefined}

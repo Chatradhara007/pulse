@@ -1,0 +1,369 @@
+diff --git a/web/src/app/food/[order]/tracker.tsx b/web/src/app/food/[order]/tracker.tsx
+index d682606..3aff8bc 100644
+--- a/web/src/app/food/[order]/tracker.tsx
++++ b/web/src/app/food/[order]/tracker.tsx
+@@ -2,7 +2,7 @@
+ 
+ import Link from "next/link";
+ import { useCallback, useEffect, useState } from "react";
+-import { Button, Card, cx, Notice } from "@/components/ui";
++import { BackLink, Button, Card, cx, Notice } from "@/components/ui";
+ import { VegMark } from "@/components/veg-mark";
+ import { type OrderLine, type OrderStatus, orderLabel, rupees, STATUS_TEXT, upiLink } from "@/lib/food";
+ import { fmtTime } from "@/lib/format";
+@@ -53,7 +53,7 @@ export function OrderTracker({ order, code, payFirst }: { order: string; code: s
+ 
+   return (
+     <div className="space-y-5 pb-10">
+-      <Link href={`/tournaments/${s.tournament.id}/food`} className="text-sm font-medium text-ink-2 hover:text-ink">← Menu</Link>
++      <BackLink href={`/tournaments/${s.tournament.id}/food`}>Menu</BackLink>
+ 
+       <Card className={cx("space-y-1 p-6 text-center", s.status === "ready" && "border-brand")}>
+         <p className="text-sm font-semibold text-ink-2">{s.stall.name}</p>
+diff --git a/web/src/app/host/t/[id]/controls.tsx b/web/src/app/host/t/[id]/controls.tsx
+index 59943c9..936e258 100644
+--- a/web/src/app/host/t/[id]/controls.tsx
++++ b/web/src/app/host/t/[id]/controls.tsx
+@@ -30,8 +30,8 @@ export function StatusControls({ tournamentId, status }: { tournamentId: string;
+       {error && <Notice tone="danger">{error}</Notice>}
+       {options.length > 0 ? (
+         <div className="flex flex-wrap gap-2">
+-          {options.map((o) => (
+-            <Button key={o.to} variant={o.tone ?? "primary"} disabled={!!busy}
++          {options.map((o, i) => (
++            <Button key={o.to} variant={o.tone ?? (i === 0 ? "primary" : "secondary")} disabled={!!busy}
+               onClick={() => {
+                 if (o.confirm && !window.confirm(o.confirm)) return;
+                 if (o.to === "submit") void run("submit_tournament", { p_tournament: tournamentId }, { tag: o.to });
+diff --git a/web/src/app/host/t/[id]/page.tsx b/web/src/app/host/t/[id]/page.tsx
+index 7d1bcd1..4f4c22f 100644
+--- a/web/src/app/host/t/[id]/page.tsx
++++ b/web/src/app/host/t/[id]/page.tsx
+@@ -2,7 +2,7 @@ import Link from "next/link";
+ import { TestToggle } from "./test-toggle";
+ import { notFound } from "next/navigation";
+ import { NotAllowed } from "@/components/not-allowed";
+-import { ButtonLink, Card, cx, LevelBadge, LiveBadge, Notice, Pill, Section, Stat } from "@/components/ui";
++import { BackLink, ButtonLink, Card, cx, LevelBadge, LiveBadge, Notice, Pill, Section, Stat } from "@/components/ui";
+ import { getUserId, getWhoami } from "@/lib/auth";
+ import {
+   categoryLabel, DIVISION_LABEL, type Division, fmtDateRange, fmtDateTime, fmtRating, fmtTime, type Level, LEVEL_ORDER, STATUS_LABEL,
+@@ -190,7 +190,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
+     <div className="space-y-6">
+       <header className="flex flex-wrap items-end gap-4">
+         <div className="min-w-0 flex-1 space-y-1.5">
+-          <Link href="/host" className="text-sm font-medium text-ink-2 hover:text-ink">← Tournaments</Link>
++          <BackLink href="/host">Tournaments</BackLink>
+           <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">{t.name}</h1>
+           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-ink-2">
+             {t.status === "live" ? <LiveBadge /> : <Pill tone={t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
+@@ -247,8 +247,8 @@ export default async function ManageTournament({ params, searchParams }: PagePro
+               {next.body && <p className="text-[15px] text-ink-2">{next.body}</p>}
+             </div>
+             <div className="flex flex-wrap items-center gap-2">
+-              <ButtonLink href={next.href} variant="secondary">{next.cta}</ButtonLink>
+               <StatusControls tournamentId={t.id} status={t.status} />
++              <ButtonLink href={next.href} variant="secondary">{next.cta}</ButtonLink>
+             </div>
+           </Card>
+           {t.status === "cancelled" && <Notice tone="danger">Cancelled: {t.cancel_reason}</Notice>}
+@@ -261,21 +261,43 @@ export default async function ManageTournament({ params, searchParams }: PagePro
+             <Stat label="Running late" value={late.length} of="matches" tone={late.length ? "warn" : undefined} note={late.length ? "Shift the schedule" : "On schedule"} />
+           </div>
+ 
+-          <div className="flex flex-wrap items-start gap-6">
+-            <Card className="min-w-0 flex-[999_1_520px] overflow-hidden">
++          <div className="space-y-6">
++            {alerts.length > 0 ? (
++              <section aria-labelledby="attention" className="space-y-3">
++                <h2 id="attention" className="flex items-center gap-2 text-[17px] font-bold">
++                  Needs attention
++                  <span className="score rounded-full bg-live px-2 text-[15px] text-bg">{alerts.length}</span>
++                </h2>
++                <div className="grid gap-3 md:grid-cols-2">
++                  {alerts.map((a) => (
++                    <div key={a.title} className="flex gap-3 rounded-xl border border-line bg-surface p-4">
++                      <span aria-hidden className={cx("w-1 shrink-0 rounded-full", a.tone === "live" ? "bg-live" : a.tone === "warn" ? "bg-warn" : "bg-lv-med")} />
++                      <div className="min-w-0 space-y-1.5">
++                        <p className="font-semibold">{a.title}</p>
++                        {a.body && <p className="text-[13px] text-ink-2">{a.body}</p>}
++                        <Link href={a.href} className="text-sm font-semibold text-brand">{a.cta} →</Link>
++                      </div>
++                    </div>
++                  ))}
++                </div>
++              </section>
++            ) : (
++              <p className="flex items-center gap-2 text-sm text-ink-2"><span aria-hidden className="h-2 w-2 rounded-full bg-brand" />All clear. Nothing needs you right now.</p>
++            )}
++            <Card className="min-w-0 overflow-hidden">
+               <div className="flex items-center justify-between border-b border-line px-5 py-4">
+                 <h2 className="text-[17px] font-bold">Categories</h2>
+                 <Link href={tabHref("formats")} className="text-sm font-semibold text-brand">Edit formats</Link>
+               </div>
+-              <div className="overflow-x-auto">
+-                <table className="w-full min-w-[560px] text-sm">
++              <div>
++                <table className="w-full text-sm">
+                   <thead>
+                     <tr className="text-left text-[12px] uppercase tracking-[0.06em] text-ink-3">
+                       <th scope="col" className="px-5 py-3 font-semibold">Category</th>
+                       <th scope="col" className="px-2 py-3 font-semibold">Teams</th>
+                       <th scope="col" className="px-2 py-3 font-semibold">Stage</th>
+-                      <th scope="col" className="w-[34%] px-2 py-3 font-semibold">Played</th>
+-                      <th scope="col" className="px-5 py-3"><span className="sr-only">Open</span></th>
++                      <th scope="col" className="hidden w-[30%] px-2 py-3 font-semibold sm:table-cell">Played</th>
++                      <th scope="col" className="px-4 py-3"><span className="sr-only">Open</span></th>
+                     </tr>
+                   </thead>
+                   <tbody>
+@@ -298,13 +320,13 @@ export default async function ManageTournament({ params, searchParams }: PagePro
+                           </td>
+                           <td className="score px-2 py-4 text-lg font-semibold">{teamsIn}<span className="text-sm text-ink-3">/{c.max_teams}</span></td>
+                           <td className="px-2 py-4"><span className="rounded-full bg-surface-2 px-2.5 py-1 text-[13px] whitespace-nowrap">{stage}</span></td>
+-                          <td className="px-2 py-4">
++                          <td className="hidden px-2 py-4 sm:table-cell">
+                             <span className="flex items-center gap-3">
+                               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className={cx("block h-full", catTone(c.division, c.level))} style={{ width: `${pct}%` }} /></span>
+                               <span className="score min-w-12 text-[15px] text-ink-2">{done}/{cm.length}</span>
+                             </span>
+                           </td>
+-                          <td className="px-5 py-4 text-right"><Link href={tabHref("draw")} className="font-semibold text-brand">Open</Link></td>
++                          <td className="px-4 py-4 text-right"><Link href={tabHref("draw")} className="whitespace-nowrap font-semibold text-brand">Open →</Link></td>
+                         </tr>
+                       );
+                     })}
+@@ -312,25 +334,6 @@ export default async function ManageTournament({ params, searchParams }: PagePro
+                 </table>
+               </div>
+             </Card>
+-
+-            <section aria-labelledby="attention" className="min-w-0 flex-[1_1_300px] space-y-3">
+-              <h2 id="attention" className="flex items-center gap-2 text-[17px] font-bold">
+-                Needs attention
+-                {alerts.length > 0 && <span className="score rounded-full bg-live px-2 text-[15px] text-bg">{alerts.length}</span>}
+-              </h2>
+-              {alerts.length ? alerts.map((a) => (
+-                <div key={a.title} className="flex gap-3 rounded-xl border border-line bg-surface p-4">
+-                  <span aria-hidden className={cx("w-1 shrink-0 rounded-full", a.tone === "live" ? "bg-live" : a.tone === "warn" ? "bg-warn" : "bg-lv-med")} />
+-                  <div className="min-w-0 space-y-1.5">
+-                    <p className="font-semibold">{a.title}</p>
+-                    {a.body && <p className="text-[13px] text-ink-2">{a.body}</p>}
+-                    <Link href={a.href} className="text-sm font-semibold text-brand">{a.cta} →</Link>
+-                  </div>
+-                </div>
+-              )) : (
+-                <p className="rounded-xl border border-dashed border-line p-4 text-sm text-ink-2">All clear. Nothing needs you right now.</p>
+-              )}
+-            </section>
+           </div>
+         </div>
+       )}
+diff --git a/web/src/app/host/tournament-form.tsx b/web/src/app/host/tournament-form.tsx
+index 6f84896..4b6710f 100644
+--- a/web/src/app/host/tournament-form.tsx
++++ b/web/src/app/host/tournament-form.tsx
+@@ -119,12 +119,12 @@ export function TournamentForm() {
+       {/* 2 · categories */}
+       <Card className="space-y-4 p-5 md:p-6">
+         <Step n={2} title="Categories" sub="Tap every category you're running." />
+-        <div className="overflow-x-auto">
+-          <table className="w-full min-w-[420px] border-separate border-spacing-1.5 text-sm">
++        <div>
++          <table className="w-full border-separate border-spacing-1.5 text-sm">
+             <thead>
+               <tr>
+-                <th className="w-24" />
+-                {LEVEL_ORDER.map((l) => <th key={l} className="pb-1 text-center text-xs font-bold uppercase tracking-wide text-ink-3">{LEVEL_LABEL[l]}</th>)}
++                <th className="w-20 sm:w-24" />
++                {LEVEL_ORDER.map((l) => <th key={l} className="pb-1 text-center text-xs font-bold uppercase tracking-wide text-ink-3"><span className="sm:hidden">{LEVEL_LABEL[l].slice(0, 3)}</span><span className="hidden sm:inline">{LEVEL_LABEL[l]}</span></th>)}
+               </tr>
+             </thead>
+             <tbody>
+diff --git a/web/src/app/kitchen/[token]/kitchen.tsx b/web/src/app/kitchen/[token]/kitchen.tsx
+index 55a79d9..36bbc27 100644
+--- a/web/src/app/kitchen/[token]/kitchen.tsx
++++ b/web/src/app/kitchen/[token]/kitchen.tsx
+@@ -1,7 +1,7 @@
+ "use client";
+ 
+ import { useCallback, useEffect, useRef, useState } from "react";
+-import { Button, cx, inputCls, Notice } from "@/components/ui";
++import { BackLink, Button, cx, inputCls, Notice } from "@/components/ui";
+ import { VegMark } from "@/components/veg-mark";
+ import { type FoodOrder, type OrderStatus, orderLabel, rupees } from "@/lib/food";
+ import { fmtTime } from "@/lib/format";
+@@ -171,7 +171,7 @@ export function Kitchen({ token }: { token: string }) {
+       {board.stall.paused_by_host && (
+         <Notice title="The organiser paused food orders">New orders are stopped for every stall right now. They'll reopen when the organiser resumes, or tap the button above to reopen yours.</Notice>
+       )}
+-      {owner && <a href="/partner" className="inline-block text-sm font-medium text-ink-2 hover:text-ink">← My events</a>}
++      {owner && <BackLink href="/partner">My events</BackLink>}
+ 
+       <div className="flex gap-1 border-b border-line">
+         {(["orders", "menu"] as const).map((v) => (
+diff --git a/web/src/app/page.tsx b/web/src/app/page.tsx
+index ffc73f9..8040571 100644
+--- a/web/src/app/page.tsx
++++ b/web/src/app/page.tsx
+@@ -1,5 +1,6 @@
+ import Link from "next/link";
+ import { LiveMatches } from "@/components/live-matches";
++import { GettingStarted } from "@/components/getting-started";
+ import { RallyHero } from "@/components/rally-game";
+ import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/components/tournament-card";
+ import {
+@@ -50,6 +51,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
+         </div>
+       </section>
+ 
++      <GettingStarted signedIn={me.signed_in} hasProfile={!!me.player_id} />
++
+       <Section title="Live now">
+         <div className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
+           {([[null, "All sports"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
+diff --git a/web/src/app/partner/invite/[id]/reply.tsx b/web/src/app/partner/invite/[id]/reply.tsx
+index 38ff8bd..dc63cb2 100644
+--- a/web/src/app/partner/invite/[id]/reply.tsx
++++ b/web/src/app/partner/invite/[id]/reply.tsx
+@@ -2,7 +2,7 @@
+ 
+ import Link from "next/link";
+ import { useState } from "react";
+-import { Button, ButtonLink, Card, cx, inputCls, Notice } from "@/components/ui";
++import { BackButton, Button, ButtonLink, Card, cx, inputCls, Notice } from "@/components/ui";
+ import { VegMark } from "@/components/veg-mark";
+ import { rupees } from "@/lib/food";
+ import { fmtDateRange } from "@/lib/format";
+@@ -91,7 +91,7 @@ export function InviteReply({ v, code, self, signedIn, email }: {
+     return (
+       <div className="space-y-5 pb-10">
+         {header}
+-        <button type="button" className="text-sm text-ink-2" onClick={() => setStep("invite")}>← Back</button>
++        <BackButton onClick={() => setStep("invite")} />
+         <div className="space-y-1">
+           <h1 className="text-2xl font-bold">What are you bringing?</h1>
+           <p className="text-sm text-ink-2">From your saved menu. Untick anything you won&apos;t have that day.</p>
+@@ -135,7 +135,7 @@ export function InviteReply({ v, code, self, signedIn, email }: {
+     return (
+       <div className="space-y-5 pb-10">
+         {header}
+-        <button type="button" className="text-sm text-ink-2" onClick={() => setStep("invite")}>← Back</button>
++        <BackButton onClick={() => setStep("invite")} />
+         <div className="space-y-1">
+           <h1 className="text-2xl font-bold">No problem</h1>
+           <p className="text-sm text-ink-2">Tell the organiser why (they&apos;ll see this).</p>
+diff --git a/web/src/app/tournaments/[id]/food/page.tsx b/web/src/app/tournaments/[id]/food/page.tsx
+index 0dc49da..69be80d 100644
+--- a/web/src/app/tournaments/[id]/food/page.tsx
++++ b/web/src/app/tournaments/[id]/food/page.tsx
+@@ -28,7 +28,7 @@ export default async function FoodPage({ params }: PageProps<"/tournaments/[id]/
+ 
+   return (
+     <div className="mx-auto max-w-2xl space-y-5 pb-32">
+-      <PageHeader title="Food & drinks" sub={t.name} back={{ href: `/tournaments/${t.id}`, label: "Back to the tournament" }} />
++      <PageHeader title="Food & drinks" sub={t.name} back={{ href: `/tournaments/${t.id}`, label: t.name }} />
+       {closed || !list.length ? (
+         <Empty title={closed ? "Food ordering has closed" : "No menu yet"}>
+           {closed ? "This event is over." : "The organiser hasn't added a food stall for this event yet."}
+diff --git a/web/src/app/tournaments/[id]/page.tsx b/web/src/app/tournaments/[id]/page.tsx
+index 0416095..b01201b 100644
+--- a/web/src/app/tournaments/[id]/page.tsx
++++ b/web/src/app/tournaments/[id]/page.tsx
+@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
+ import {
+   type BracketNodeRow, type Court, type DrawData, type DrawEntryRow, type LiveCategory, type TeamNames, TournamentLive,
+ } from "@/components/tournament-live";
+-import { Avatar, ButtonLink, Card, LevelBadge, LiveBadge, Notice, Pill } from "@/components/ui";
++import { Avatar, BackLink, ButtonLink, Card, LevelBadge, LiveBadge, Notice, Pill } from "@/components/ui";
+ import { getWhoami } from "@/lib/auth";
+ import { SportPill } from "@/components/tournament-card";
+ import { type PbSystem, systemLabel } from "@/lib/pickleball";
+@@ -228,7 +228,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+   return (
+     <div className="space-y-6">
+       <header className="space-y-4">
+-        <Link href="/tournaments" className="text-sm font-medium text-ink-2 hover:text-ink">← Tournaments</Link>
++        <BackLink href="/tournaments">Tournaments</BackLink>
+         <div className="flex flex-wrap items-end gap-4">
+           <div className="min-w-0 flex-1 space-y-2">
+             <div className="flex flex-wrap gap-2">
+diff --git a/web/src/components/getting-started.tsx b/web/src/components/getting-started.tsx
+new file mode 100644
+index 0000000..4411e0f
+--- /dev/null
++++ b/web/src/components/getting-started.tsx
+@@ -0,0 +1,40 @@
++import Link from "next/link";
++import { Card, cx } from "@/components/ui";
++
++const STEPS = [
++  { title: "Sign in", body: "Browse freely. Sign in to register." },
++  { title: "Set up your profile", body: "Name, gender and level, so you only see categories you can enter." },
++  { title: "Register", body: "Pick a tournament, then a partner or join solo." },
++  { title: "Play", body: "Scores are live and your rating updates after every match." },
++] as const;
++
++/** Shown only to people who haven't finished joining: tells them what comes next and gives one button for it. */
++export function GettingStarted({ signedIn, hasProfile }: { signedIn: boolean; hasProfile: boolean }) {
++  if (signedIn && hasProfile) return null;
++  const current = signedIn ? 1 : 0;
++  const cta = signedIn ? { href: "/me/profile", label: "Set up my profile" } : { href: "/login", label: "Sign in" };
++  return (
++    <Card className="space-y-4 p-5 md:p-6">
++      <div className="flex flex-wrap items-center justify-between gap-3">
++        <h2 className="text-lg font-bold tracking-tight md:text-xl">New to Pulse? Four steps</h2>
++        <Link href={cta.href} className="inline-flex min-h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink hover:brightness-110">
++          {cta.label}
++        </Link>
++      </div>
++      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
++        {STEPS.map((s, i) => (
++          <li key={s.title} className={cx("flex gap-3 rounded-xl p-3", i === current ? "bg-brand-soft" : i < current ? "opacity-60" : "")}>
++            <span className={cx("score grid h-7 w-7 shrink-0 place-items-center rounded-full text-base font-bold",
++              i < current ? "bg-brand text-brand-ink" : i === current ? "bg-ink text-bg" : "border border-line text-ink-3")}>
++              {i < current ? "✓" : i + 1}
++            </span>
++            <span className="min-w-0 space-y-0.5">
++              <span className="block text-[15px] font-semibold">{s.title}</span>
++              <span className="block text-[13px] text-ink-2">{s.body}</span>
++            </span>
++          </li>
++        ))}
++      </ol>
++    </Card>
++  );
++}
+diff --git a/web/src/components/ui.tsx b/web/src/components/ui.tsx
+index 9c4f665..e63ba82 100644
+--- a/web/src/components/ui.tsx
++++ b/web/src/components/ui.tsx
+@@ -179,10 +179,27 @@ export function Notice({ tone = "warn", title, children }: { tone?: "warn" | "da
+   );
+ }
+ 
++const backCls = "-ml-2 inline-flex min-h-9 max-w-full items-center gap-0.5 rounded-lg py-1 pl-1 pr-2.5 text-sm font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink active:scale-[0.97]";
++const chevron = (
++  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
++    <path d="M15 5l-7 7 7 7" />
++  </svg>
++);
++
++/** The one way back, on every page: a chevron and the name of the page it returns to. */
++export function BackLink({ href, children }: { href: string; children: ReactNode }) {
++  return <Link href={href} className={backCls}>{chevron}<span className="truncate">{children}</span></Link>;
++}
++
++/** Same look, for a step inside a flow (no navigation). */
++export function BackButton({ onClick, children = "Back" }: { onClick: () => void; children?: ReactNode }) {
++  return <button type="button" onClick={onClick} className={backCls}>{chevron}<span className="truncate">{children}</span></button>;
++}
++
+ export function PageHeader({ title, sub, back, action }: { title: ReactNode; sub?: ReactNode; back?: { href: string; label: string }; action?: ReactNode }) {
+   return (
+     <header className="space-y-1.5">
+-      {back && <Link href={back.href} className="text-sm font-medium text-ink-2 hover:text-ink">← {back.label}</Link>}
++      {back && <BackLink href={back.href}>{back.label}</BackLink>}
+       <div className="flex flex-wrap items-end justify-between gap-3">
+         <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[32px]">{title}</h1>
+         {action}

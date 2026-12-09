@@ -24,7 +24,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/me/profi
 
   return (
     <div className="mx-auto max-w-md space-y-5">
-      <PageHeader back={{ href: "/me", label: "Me" }} title={me.player_id ? "My details" : "Complete your profile"}
+      <PageHeader back={{ href: "/me", label: "Profile" }} title={me.player_id ? "My details" : "Complete your profile"}
         sub={me.player_id ? undefined : "Needed once, before you can register for tournaments."} />
       <ProfileForm initial={initial} next={next} genderLocked={!!me.player_id} />
     </div>

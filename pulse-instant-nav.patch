@@ -1,0 +1,49 @@
+diff --git a/web/next.config.ts b/web/next.config.ts
+index b16e137..a894813 100644
+--- a/web/next.config.ts
++++ b/web/next.config.ts
+@@ -5,6 +5,13 @@ const nextConfig: NextConfig = {
+   // doesn't pick up unrelated lockfiles higher up the disk.
+   turbopack: { root: __dirname },
+   poweredByHeader: false,
++  experimental: {
++    // Pages you've just opened (or that were preloaded) are reused for a short while, so going
++    // back and forth between them is instant instead of asking the server again each time.
++    staleTimes: { dynamic: 20, static: 60 },
++    // Hovering a link loads the whole page ahead of the click, not just its loading skeleton.
++    dynamicOnHover: true,
++  },
+   async headers() {
+     return [{
+       source: "/(.*)",
+diff --git a/web/src/components/nav.tsx b/web/src/components/nav.tsx
+index 091e781..53d85aa 100644
+--- a/web/src/components/nav.tsx
++++ b/web/src/components/nav.tsx
+@@ -71,7 +71,7 @@ export function TopNav({ isHost, isAdmin, isScorer, isFoodPartner = false, signe
+         </Link>
+         <nav className="ml-4 hidden gap-1 md:flex" aria-label="Main">
+           {[...MAIN, ...extra].map((i) => (
+-            <Link key={i.href} href={i.href}
++            <Link key={i.href} href={i.href} prefetch
+               className={cx("rounded-[10px] px-3 py-2 text-[15px] font-medium",
+                 active(path, i.href) ? "bg-surface-2 text-ink" : "text-ink-2 hover:bg-surface-2 hover:text-ink")}>
+               {i.label}
+@@ -82,7 +82,7 @@ export function TopNav({ isHost, isAdmin, isScorer, isFoodPartner = false, signe
+         <div className="ml-auto flex items-center gap-2 md:hidden">
+           {isHost && <Link href="/host/new" className="rounded-full bg-ball px-3 py-1.5 text-xs font-bold text-[#0d0f11]">+ New</Link>}
+           {extra.map((i) => (
+-            <Link key={i.href} href={i.href}
++            <Link key={i.href} href={i.href} prefetch
+               className={cx("rounded-full border px-3 py-1.5 text-xs font-bold",
+                 active(path, i.href) ? "border-ink bg-ink text-bg" : "border-line text-ink")}>
+               {i.label}
+@@ -115,7 +115,7 @@ export function BottomNav() {
+         {MAIN.map((i) => {
+           const on = active(path, i.href);
+           return (
+-            <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
++            <Link key={i.href} href={i.href} prefetch aria-current={on ? "page" : undefined}
+               className={cx("flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-tight",
+                 on ? "text-brand" : "text-ink-3")}>
+               <Icon d={i.icon} />

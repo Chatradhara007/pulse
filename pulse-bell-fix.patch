@@ -1,0 +1,74 @@
+diff --git a/web/src/components/notification-bell.tsx b/web/src/components/notification-bell.tsx
+index 3b72a84..096f83f 100644
+--- a/web/src/components/notification-bell.tsx
++++ b/web/src/components/notification-bell.tsx
+@@ -18,38 +18,38 @@ export function NotificationBell({ initial }: { initial: number }) {
+   const path = usePathname();
+   const [unread, setUnread] = useState(initial);
+   const [toast, setToast] = useState<{ title: string; body: string; href: string } | null>(null);
+-  const last = useRef(initial);
+   const busy = useRef(false);
+ 
++  // newest notification id already seen (shown in a pop-up or present when the page loaded);
++  // a pop-up only ever appears for an id newer than this, so the same one never pops twice
++  const seenId = useRef<number | null>(null);
++
+   const check = useCallback(async () => {
+     if (busy.current || document.visibilityState === "hidden") return;
+     busy.current = true;
+     try {
+       const sb = createClient();
+-      const { count, error } = await sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+-      if (error || count == null) return;
++      const { data, error } = await sb.from("notifications")
++        .select("id, kind, data, created_at, read_at").is("read_at", null)
++        .order("id", { ascending: false }).limit(50);
++      if (error) return;
++      let rows = (data ?? []) as NoticeRow[];
++
+       // opening the page a notification points to counts as reading it
+-      if (count > 0) {
+-        const { data: open } = await sb.from("notifications")
+-          .select("id, kind, data, created_at, read_at").is("read_at", null)
+-          .order("created_at", { ascending: false }).limit(20);
+-        const here = ((open ?? []) as NoticeRow[]).filter((n) => describeNotice(n).href.split("#")[0] === location.pathname).map((n) => n.id);
+-        if (here.length) {
+-          await sb.rpc("mark_notifications_read_ids", { p_ids: here });
+-          last.current = Math.max(0, last.current - here.length);
+-          setUnread(count - here.length);
+-          return;
+-        }
++      const here = rows.filter((n) => describeNotice(n).href.split("#")[0] === location.pathname).map((n) => n.id);
++      if (here.length) {
++        const { error: markErr } = await sb.rpc("mark_notifications_read_ids", { p_ids: here });
++        if (!markErr) rows = rows.filter((n) => !here.includes(n.id));
+       }
+-      if (count > last.current) {
+-        const { data } = await sb.from("notifications")
+-          .select("id, kind, data, created_at, read_at")
+-          .is("read_at", null).order("created_at", { ascending: false }).limit(1);
+-        const row = data?.[0] as NoticeRow | undefined;
+-        if (row && !location.pathname.startsWith("/me/notifications")) setToast(describeNotice(row));
++
++      const newest = rows[0];
++      if (seenId.current === null) {
++        seenId.current = newest?.id ?? 0;            // first look: don't pop old ones
++      } else if (newest && newest.id > seenId.current) {
++        seenId.current = newest.id;
++        if (!location.pathname.startsWith("/me/notifications")) setToast(describeNotice(newest));
+       }
+-      last.current = count;
+-      setUnread(count);
++      setUnread(rows.length);
+     } finally {
+       busy.current = false;
+     }
+@@ -64,7 +64,7 @@ export function NotificationBell({ initial }: { initial: number }) {
+   useEffect(() => {
+     const id = setInterval(() => void check(), POLL_MS);
+     const onFocus = () => void check();
+-    const onRead = () => { last.current = 0; setUnread(0); };
++    const onRead = () => setUnread(0);
+     const sb = createClient();
+     const channel = sb.channel("my-notifications")
+       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, () => void check())

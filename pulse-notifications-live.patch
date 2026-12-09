@@ -1,0 +1,93 @@
+diff --git a/web/src/components/notification-bell.tsx b/web/src/components/notification-bell.tsx
+index 4f0d7da..3b72a84 100644
+--- a/web/src/components/notification-bell.tsx
++++ b/web/src/components/notification-bell.tsx
+@@ -6,12 +6,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
+ import { createClient } from "@/lib/supabase/client";
+ import { describeNotice, type NoticeRow } from "@/lib/notifications";
+ 
+-const POLL_MS = 20_000;
++const POLL_MS = 60_000;   // fallback only: new ones arrive instantly over Realtime
+ const TOAST_MS = 7_000;
+ 
+ /**
+- * The bell in the top bar. Keeps the red unread count fresh (every 20 s, when the tab
+- * regains focus, and on every page change) and pops a small card when a new one arrives.
++ * The bell in the top bar. Updates the instant a notification is created (Realtime), and
++ * also on focus, on page change and every minute as a fallback. Pops a card for new ones,
++ * and marks a notification read once you open the page it points to.
+  */
+ export function NotificationBell({ initial }: { initial: number }) {
+   const path = usePathname();
+@@ -27,6 +28,19 @@ export function NotificationBell({ initial }: { initial: number }) {
+       const sb = createClient();
+       const { count, error } = await sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+       if (error || count == null) return;
++      // opening the page a notification points to counts as reading it
++      if (count > 0) {
++        const { data: open } = await sb.from("notifications")
++          .select("id, kind, data, created_at, read_at").is("read_at", null)
++          .order("created_at", { ascending: false }).limit(20);
++        const here = ((open ?? []) as NoticeRow[]).filter((n) => describeNotice(n).href.split("#")[0] === location.pathname).map((n) => n.id);
++        if (here.length) {
++          await sb.rpc("mark_notifications_read_ids", { p_ids: here });
++          last.current = Math.max(0, last.current - here.length);
++          setUnread(count - here.length);
++          return;
++        }
++      }
+       if (count > last.current) {
+         const { data } = await sb.from("notifications")
+           .select("id, kind, data, created_at, read_at")
+@@ -51,11 +65,16 @@ export function NotificationBell({ initial }: { initial: number }) {
+     const id = setInterval(() => void check(), POLL_MS);
+     const onFocus = () => void check();
+     const onRead = () => { last.current = 0; setUnread(0); };
++    const sb = createClient();
++    const channel = sb.channel("my-notifications")
++      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, () => void check())
++      .subscribe();
+     window.addEventListener("focus", onFocus);
+     window.addEventListener("pulse:notifications-read", onRead);
+     document.addEventListener("visibilitychange", onFocus);
+     return () => {
+       clearInterval(id);
++      void sb.removeChannel(channel);
+       window.removeEventListener("focus", onFocus);
+       window.removeEventListener("pulse:notifications-read", onRead);
+       document.removeEventListener("visibilitychange", onFocus);
+diff --git a/web/src/lib/database.types.ts b/web/src/lib/database.types.ts
+index 86d8f61..3ab7247 100644
+--- a/web/src/lib/database.types.ts
++++ b/web/src/lib/database.types.ts
+@@ -1078,6 +1078,8 @@ isOneToOne: false
+ { Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
+ "mark_notifications_read":
+ { Args: { "p_upto"?: number }; Returns: undefined },
++"mark_notifications_read_ids":
++{ Args: { "p_ids": number[] }; Returns: undefined },
+ "post_announcement":
+ { Args: { "p_tournament": string,"p_title": string,"p_body": string }; Returns: number },
+ "is_entrant_of":
+diff --git a/supabase/migrations/20261209000100_notifications_live.sql b/supabase/migrations/20261209000100_notifications_live.sql
+new file mode 100644
+index 0000000..495d0c7
+--- /dev/null
++++ b/supabase/migrations/20261209000100_notifications_live.sql
+@@ -0,0 +1,16 @@
++-- The bell updates the moment a notification is created (Supabase Realtime; row-level
++-- security still decides who receives what), and a notification is marked read as soon as
++-- its player opens the page it points to.
++alter publication supabase_realtime add table public.notifications;
++
++create function public.mark_notifications_read_ids(p_ids bigint[])
++returns void
++language sql security definer set search_path = ''
++as $$
++  update public.notifications n set read_at = now()
++   where n.read_at is null
++     and n.id = any(p_ids)
++     and n.player_id in (select p.id from public.players p where p.user_id = auth.uid())
++$$;
++revoke execute on function public.mark_notifications_read_ids(bigint[]) from public, anon;
++grant execute on function public.mark_notifications_read_ids(bigint[]) to authenticated;

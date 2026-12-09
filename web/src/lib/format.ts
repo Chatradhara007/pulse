@@ -71,6 +71,9 @@ export function fmtTime(d: string | null | undefined) {
   return new Date(d).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: TZ });
 }
 
+/** "7 Dec 2026 · 8:30 pm" for a timestamp. */
+export const fmtDateTime = (d: string) => `${fmtDate(d)} · ${fmtTime(d)}`;
+
 /** "1 category", "4 categories". */
 export const plural = (n: number | null | undefined, one: string, many = `${one}s`) => {
   const v = n ?? 0;

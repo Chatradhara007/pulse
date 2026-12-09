@@ -30,8 +30,8 @@ export function StatusControls({ tournamentId, status }: { tournamentId: string;
       {error && <Notice tone="danger">{error}</Notice>}
       {options.length > 0 ? (
         <div className="flex flex-wrap gap-2">
-          {options.map((o) => (
-            <Button key={o.to} variant={o.tone ?? "primary"} disabled={!!busy}
+          {options.map((o, i) => (
+            <Button key={o.to} variant={o.tone ?? (i === 0 ? "primary" : "secondary")} disabled={!!busy}
               onClick={() => {
                 if (o.confirm && !window.confirm(o.confirm)) return;
                 if (o.to === "submit") void run("submit_tournament", { p_tournament: tournamentId }, { tag: o.to });

@@ -1,0 +1,318 @@
+diff --git a/web/src/app/page.tsx b/web/src/app/page.tsx
+index 8040571..1d4e029 100644
+--- a/web/src/app/page.tsx
++++ b/web/src/app/page.tsx
+@@ -10,28 +10,45 @@ import { getWhoami } from "@/lib/auth";
+ import { asSport, SPORT_LABEL, SPORTS } from "@/lib/sports";
+ import { MATCH_SELECT, type MatchRow } from "@/lib/queries";
+ import { createClient } from "@/lib/supabase/server";
++import { createPublicClient } from "@/lib/supabase/public";
++import { cachedPublic } from "@/lib/public-cache";
+ 
+-export default async function Home({ searchParams }: { searchParams: Promise<{ sport?: string }> }) {
+-  const sport = asSport((await searchParams).sport);
+-  const supabase = await createClient();
+-  const me = await getWhoami();
+-  const today = new Date().toISOString().slice(0, 10);
++type Sb = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>;
+ 
++async function loadHomeLists(supabase: Sb, today: string) {
+   const [live, liveEvents, upcoming] = await Promise.all([
+     supabase.from("matches").select(MATCH_SELECT).eq("status", "live").limit(20),
+     supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("status", "live").eq("is_test", false).order("starts_on").limit(6),
+     supabase.from("tournaments").select(TOURNAMENT_SELECT).in("status", ["open", "closed"]).eq("is_test", false)
+       .gte("ends_on", today).order("starts_on").limit(2),
+   ]);
+-
++  const err = live.error ?? liveEvents.error ?? upcoming.error;
++  if (err) throw err;
+   // A live event with no matches yet (a league before its first match day) isn't "on now" for the public.
+   const liveRows = (liveEvents.data ?? []) as TournamentRow[];
+-  const { data: liveMatchIds } = liveRows.length
++  const { data: liveMatchIds, error } = liveRows.length
+     ? await supabase.from("matches").select("tournament_id").in("tournament_id", liveRows.map((t) => t.id)).neq("status", "voided").limit(2000)
+-    : { data: [] as { tournament_id: string }[] };
++    : { data: [] as { tournament_id: string }[], error: null };
++  if (error) throw error;
+   const withMatches = new Set((liveMatchIds ?? []).map((m) => m.tournament_id));
+-  const onNow = liveRows.filter((t) => withMatches.has(t.id));
+-  const upcomingRows = (upcoming.data ?? []) as TournamentRow[];
++  return {
++    live: { data: (live.data ?? []) as unknown as MatchRow[] },
++    onNow: liveRows.filter((t) => withMatches.has(t.id)),
++    upcomingRows: (upcoming.data ?? []) as TournamentRow[],
++  };
++}
++
++const homeLists = (today: string) => cachedPublic(["home", today], 15, (sb) => loadHomeLists(sb, today));
++
++export default async function Home({ searchParams }: { searchParams: Promise<{ sport?: string }> }) {
++  const today = new Date().toISOString().slice(0, 10);
++  // who you are and the public lists load together; the lists are shared and cached for 15 s
++  const [sport, me, lists] = await Promise.all([
++    searchParams.then((sp) => asSport(sp.sport)),
++    getWhoami(),
++    homeLists(today).catch(() => null),
++  ]);
++  const { live, onNow, upcomingRows } = lists ?? (await loadHomeLists(await createClient(), today));
+ 
+   return (
+     <div className="space-y-10 md:space-y-12">
+@@ -41,8 +58,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
+         <div className="pointer-events-none relative px-5 py-8 md:px-10 md:py-14">
+           <div className="space-y-5">
+             <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink-3">Hyderabad padel</p>
+-            <h1 className="max-w-lg text-[34px] font-bold leading-[1.05] tracking-tight md:text-[52px]">Every court. Every point. Live.</h1>
+-            <div className="pointer-events-auto flex flex-wrap gap-2">
++            <h1 className="max-w-lg text-balance text-[clamp(28px,9vw,34px)] font-bold leading-[1.05] tracking-tight md:text-[52px]">Every court. Every point. Live.</h1>
++            <div className="pointer-events-auto flex flex-wrap gap-2 [&>a]:max-w-full">
+               <ButtonLink href="/tournaments">Find a tournament</ButtonLink>
+               {me.is_host ? <ButtonLink href="/host/new" variant="secondary">+ New tournament</ButtonLink>
+                 : !me.signed_in ? <ButtonLink href="/login" variant="secondary">Sign in</ButtonLink> : null}
+diff --git a/web/src/app/tournaments/page.tsx b/web/src/app/tournaments/page.tsx
+index 49d3d69..c5217de 100644
+--- a/web/src/app/tournaments/page.tsx
++++ b/web/src/app/tournaments/page.tsx
+@@ -3,6 +3,8 @@ import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/compone
+ import { ButtonLink, cx, Empty, PageHeader } from "@/components/ui";
+ import { getWhoami } from "@/lib/auth";
+ import { createClient } from "@/lib/supabase/server";
++import { createPublicClient } from "@/lib/supabase/public";
++import { cachedPublic } from "@/lib/public-cache";
+ import { asSport, SPORT_LABEL, SPORTS } from "@/lib/sports";
+ 
+ export const metadata = { title: "Tournaments" };
+@@ -13,21 +15,27 @@ const TABS = [
+   { key: "past", label: "Past" },
+ ] as const;
+ 
+-export default async function TournamentsPage({ searchParams }: PageProps<"/tournaments">) {
+-  const sp = await searchParams;
+-  const me = await getWhoami();
+-  const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "upcoming";
+-  const supabase = await createClient();
+-  const today = new Date().toISOString().slice(0, 10);
++type Sb = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>;
+ 
+-  const sport = asSport(sp.sport);
++async function listTournaments(supabase: Sb, tab: string, sport: ReturnType<typeof asSport>, today: string) {
+   let q = supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("is_test", false);
+   if (sport) q = q.eq("sport", sport);
+   if (tab === "upcoming") q = q.in("status", ["open", "closed"]).gte("ends_on", today).order("starts_on");
+   if (tab === "live") q = q.eq("status", "live").order("starts_on");
+   if (tab === "past") q = q.in("status", ["completed", "submitted"]).order("starts_on", { ascending: false });
+-  const { data } = await q.limit(100);
+-  const rows = (data ?? []) as TournamentRow[];
++  const { data, error } = await q.limit(100);
++  if (error) throw error;
++  return (data ?? []) as TournamentRow[];
++}
++
++export default async function TournamentsPage({ searchParams }: PageProps<"/tournaments">) {
++  const today = new Date().toISOString().slice(0, 10);
++  const [sp, me] = await Promise.all([searchParams, getWhoami()]);
++  const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "upcoming";
++  const sport = asSport(sp.sport);
++  // the list is the same for everyone: shared and cached for 30 s
++  const rows = await cachedPublic(["tournaments", tab, sport, today], 30, (sb) => listTournaments(sb, tab, sport, today))
++    .catch(async () => listTournaments(await createClient(), tab, sport, today));
+ 
+   return (
+     <div className="space-y-5">
+diff --git a/web/src/app/leaderboard/page.tsx b/web/src/app/leaderboard/page.tsx
+index a3d38ff..64586e4 100644
+--- a/web/src/app/leaderboard/page.tsx
++++ b/web/src/app/leaderboard/page.tsx
+@@ -8,6 +8,8 @@ import {
+ import { type ResultRow, type ResultTotals, resultTableFromTotals } from "@/lib/results";
+ import { asSport, type Sport, SPORT_LABEL, SPORTS } from "@/lib/sports";
+ import { createClient } from "@/lib/supabase/server";
++import { createPublicClient } from "@/lib/supabase/public";
++import { cachedPublic } from "@/lib/public-cache";
+ 
+ export const metadata = { title: "Leaderboard" };
+ 
+@@ -40,18 +42,27 @@ const GROUPS = [
+   { key: "all", label: "All players" },
+ ] as const;
+ 
++type Sb = Awaited<ReturnType<typeof createClient>> | ReturnType<typeof createPublicClient>;
++
++async function loadResults(supabase: Sb, sport: Sport) {
++  const [res, cnt] = await Promise.all([
++    supabase.rpc("player_results", { p_sport: sport }),
++    supabase.from("matches").select("id, tournaments!inner(sport, is_test)", { count: "exact", head: true })
++      .eq("status", "final").eq("tournaments.sport", sport).eq("tournaments.is_test", false),
++  ]);
++  if (res.error || cnt.error) throw res.error ?? cnt.error;
++  return { data: res.data, count: cnt.count };
++}
++
+ async function ResultsBoard({ searchParams, sport }: PageProps<"/leaderboard"> & { sport: Sport }) {
+   const sp = await searchParams;
+   // old links used ?d=MD / ?d=WD
+   const raw = sp.g ?? (sp.d === "WD" ? "F" : sp.d === "MD" ? "M" : undefined);
+   const g = GROUPS.find((x) => x.key === raw)?.key ?? "M";
+   const q = typeof sp.q === "string" ? sp.q.trim().toLowerCase() : "";
+-  const supabase = await createClient();
+-  const [{ data }, { count }] = await Promise.all([
+-    supabase.rpc("player_results", { p_sport: sport }),
+-    supabase.from("matches").select("id, tournaments!inner(sport, is_test)", { count: "exact", head: true })
+-      .eq("status", "final").eq("tournaments.sport", sport).eq("tournaments.is_test", false),
+-  ]);
++  // results are the same for everyone: shared and cached for 60 s
++  const { data, count } = await cachedPublic(["results", sport], 60, (sb) => loadResults(sb, sport))
++    .catch(async () => loadResults(await createClient(), sport));
+   const table = resultTableFromTotals((data ?? []) as ResultTotals[]);
+   const ranked = table.filter((r) => g === "all" || r.gender === g);
+   const shown = q ? ranked.filter((r) => r.name.toLowerCase().includes(q)) : ranked;
+diff --git a/web/src/app/layout.tsx b/web/src/app/layout.tsx
+index 65958e9..9564c14 100644
+--- a/web/src/app/layout.tsx
++++ b/web/src/app/layout.tsx
+@@ -26,10 +26,13 @@ export async function generateViewport(): Promise<Viewport> {
+ }
+ 
+ export default async function RootLayout({ children }: LayoutProps<"/">) {
+-  const [me, mode] = await Promise.all([getWhoami(), theme()]);
+-  const unread = me.player_id
+-    ? ((await (await createClient()).from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)).count ?? 0)
+-    : 0;
++  // the bell count runs alongside whoami (signed-out visitors simply get 0 back)
++  const [me, mode, unreadRes] = await Promise.all([
++    getWhoami(),
++    theme(),
++    createClient().then((sb) => sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null)),
++  ]);
++  const unread = me.player_id ? (unreadRes.count ?? 0) : 0;
+   return (
+     <html lang="en-IN" data-theme={mode} className={`${body.variable} ${scoreFace.variable} h-full antialiased`}>
+       <body className="flex min-h-full flex-col">
+diff --git a/web/src/proxy.ts b/web/src/proxy.ts
+index cc38aa7..0423939 100644
+--- a/web/src/proxy.ts
++++ b/web/src/proxy.ts
+@@ -4,6 +4,8 @@ import { type NextRequest, NextResponse } from "next/server";
+ /** Keeps the Supabase session fresh on every page request. Authorisation is
+  *  NOT decided here — the database enforces every rule (RLS + RPC checks). */
+ export async function proxy(request: NextRequest) {
++  // signed-out visitors have no session to refresh: skip the auth round trip entirely
++  if (!request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return NextResponse.next({ request });
+   let response = NextResponse.next({ request });
+   const supabase = createServerClient(
+     process.env.NEXT_PUBLIC_SUPABASE_URL!,
+diff --git a/web/src/app/globals.css b/web/src/app/globals.css
+index 8e22a4f..e93d7a6 100644
+--- a/web/src/app/globals.css
++++ b/web/src/app/globals.css
+@@ -158,17 +158,17 @@ h1, h2 { letter-spacing: -0.015em; }
+ }
+ @keyframes grow-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+ 
+-.page-in { animation: fade-in 0.3s ease-out backwards; }
++.page-in { animation: fade-in 0.16s ease-out backwards; }
+ .rise {
+-  animation: rise-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+-  animation-delay: calc(var(--i, 0) * 55ms);
++  animation: rise-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
++  animation-delay: calc(min(var(--i, 0), 8) * 30ms);
+ }
+-.pop { animation: pop-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
++.pop { animation: pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+ .fade { animation: fade-in 0.22s ease-out backwards; }
+ .grow {
+   transform-origin: left center;
+-  animation: grow-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+-  animation-delay: calc(var(--i, 0) * 55ms + 250ms);
++  animation: grow-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
++  animation-delay: calc(min(var(--i, 0), 8) * 30ms + 80ms);
+ }
+ /* expanding a <details> eases in its content */
+ details[open] > :not(summary) { animation: fade-in 0.25s ease-out; }
+diff --git a/web/src/components/nav.tsx b/web/src/components/nav.tsx
+index ad782de..091e781 100644
+--- a/web/src/components/nav.tsx
++++ b/web/src/components/nav.tsx
+@@ -116,10 +116,10 @@ export function BottomNav() {
+           const on = active(path, i.href);
+           return (
+             <Link key={i.href} href={i.href} aria-current={on ? "page" : undefined}
+-              className={cx("flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold",
++              className={cx("flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold leading-tight",
+                 on ? "text-brand" : "text-ink-3")}>
+               <Icon d={i.icon} />
+-              {i.label}
++              <span className="block max-w-full truncate">{i.label}</span>
+             </Link>
+           );
+         })}
+diff --git a/web/src/app/tournaments/[id]/page.tsx b/web/src/app/tournaments/[id]/page.tsx
+index b01201b..391db6f 100644
+--- a/web/src/app/tournaments/[id]/page.tsx
++++ b/web/src/app/tournaments/[id]/page.tsx
+@@ -38,17 +38,16 @@ export async function generateMetadata({ params }: PageProps<"/tournaments/[id]"
+ }
+ 
+ export default async function TournamentPage({ params, searchParams }: PageProps<"/tournaments/[id]">) {
+-  const { id } = await params;
+-  const sp = await searchParams;
+-  const supabase = await createClient();
+-  const me = await getWhoami();
++  const [{ id }, sp, supabase, me] = await Promise.all([params, searchParams, createClient(), getWhoami()]);
+ 
+-  const { data: t } = await supabase.from("tournaments")
+-    .select("id, name, venue, description, starts_on, ends_on, status, recognised, registration_closes_at, host_user, stream_url, cancel_reason, sport, pb_system")
+-    .eq("id", id).maybeSingle();
+-  if (!t) notFound();
+-
+-  const [cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }, announcements] = await Promise.all([
++  // everything for the page loads in one go (the tournament itself included)
++  const [{ data: t }, { data: meRow }, cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }, announcements] = await Promise.all([
++    supabase.from("tournaments")
++      .select("id, name, venue, description, starts_on, ends_on, status, recognised, registration_closes_at, host_user, stream_url, cancel_reason, sport, pb_system")
++      .eq("id", id).maybeSingle(),
++    me.player_id
++      ? supabase.from("players").select("gender").eq("id", me.player_id).maybeSingle()
++      : Promise.resolve({ data: null as { gender: string | null } | null }),
+     supabase.from("tournament_categories").select("id, division, level, max_teams, entry_fee, format, scoring, ladder_range").eq("tournament_id", id),
+     supabase.from("entries")
+       .select("id, category_id, status, created_at, entry_players(player_id, active, players(id, full_name))")
+@@ -64,6 +63,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+     // only entrants and the host can read these (row-level security), so everyone else gets none
+     supabase.from("tournament_announcements").select("id, title, body, created_at").eq("tournament_id", id).order("created_at", { ascending: false }).limit(10),
+   ]);
++  if (!t) notFound();
+ 
+   const categories = ((cats.data ?? []) as Cat[]).sort((a, b) =>
+     a.division.localeCompare(b.division) || LEVEL_ORDER.indexOf(a.level) - LEVEL_ORDER.indexOf(b.level));
+@@ -118,9 +118,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
+     : [];
+   const open = t.status === "open" && (!t.registration_closes_at || new Date(t.registration_closes_at) > new Date());
+   const onlyFor = genderOnly(categories.map((c) => c.division));
+-  const myGender = me.player_id
+-    ? ((await supabase.from("players").select("gender").eq("id", me.player_id).single()).data?.gender as "M" | "F" | undefined)
+-    : undefined;
++  const myGender = (meRow?.gender ?? undefined) as "M" | "F" | undefined;
+   // A player who can't enter any category here never sees a Register button.
+   const shutOut = !!myGender && categories.length > 0 && !categories.some((c) => divisionAllows(c.division, myGender));
+   const canRegister = open && !shutOut;
+diff --git a/web/src/lib/public-cache.ts b/web/src/lib/public-cache.ts
+new file mode 100644
+index 0000000..446175d
+--- /dev/null
++++ b/web/src/lib/public-cache.ts
+@@ -0,0 +1,14 @@
++import { unstable_cache } from "next/cache";
++import { createPublicClient } from "@/lib/supabase/public";
++
++type Client = ReturnType<typeof createPublicClient>;
++
++/**
++ * Runs a query for PUBLIC data (the same for every visitor) with the anonymous client and
++ * keeps the answer on the server for `seconds`, so most page views skip the database.
++ * Only use it for data an anonymous visitor may see; anything per-user stays uncached.
++ */
++export function cachedPublic<T>(key: (string | number | null | undefined)[], seconds: number, run: (sb: Client) => Promise<T>): Promise<T> {
++  const parts = key.map((k) => String(k ?? ""));
++  return unstable_cache(() => run(createPublicClient()), ["public", ...parts], { revalidate: seconds })();
++}

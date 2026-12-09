@@ -143,3 +143,41 @@ h1, h2 { letter-spacing: -0.015em; }
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* ── motion ─────────────────────────────────────────────────────────────
+   Entrance animations only (fill-mode "backwards": nothing is left applied afterwards,
+   so fixed-position children and hover transforms keep working). --i staggers siblings. */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes grow-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+.page-in { animation: fade-in 0.16s ease-out backwards; }
+.rise {
+  animation: rise-in 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 30ms);
+}
+.pop { animation: pop-in 0.18s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.fade { animation: fade-in 0.22s ease-out backwards; }
+.grow {
+  transform-origin: left center;
+  animation: grow-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 30ms + 80ms);
+}
+/* expanding a <details> eases in its content */
+details[open] > :not(summary) { animation: fade-in 0.25s ease-out; }
+/* buttons and links give a little press feedback */
+a, button { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled):active, a[role="tab"]:active { transform: scale(0.97); }
+button, a[role="tab"] { transition-property: color, background-color, border-color, transform, opacity; transition-duration: 0.15s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in, .rise, .pop, .fade, .grow, details[open] > :not(summary) { animation: none; }
+  button:not(:disabled):active, a[role="tab"]:active { transform: none; }
+}

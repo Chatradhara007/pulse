@@ -1,0 +1,138 @@
+diff --git a/web/src/components/nav.tsx b/web/src/components/nav.tsx
+index 79af4eb..ad782de 100644
+--- a/web/src/components/nav.tsx
++++ b/web/src/components/nav.tsx
+@@ -4,6 +4,7 @@ import Link from "next/link";
+ import { usePathname } from "next/navigation";
+ import { useState } from "react";
+ import { cx } from "@/components/ui";
++import { NotificationBell } from "@/components/notification-bell";
+ 
+ type Item = { href: string; label: string; icon: string };
+ 
+@@ -98,17 +99,7 @@ export function TopNav({ isHost, isAdmin, isScorer, isFoodPartner = false, signe
+             Sign in
+           </Link>
+         )}
+-        {signedIn && (
+-          <Link href="/me/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+-            className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-ink-2 hover:text-ink">
+-            <Icon d="M15 17h5l-1.4-1.4a2 2 0 0 1-.6-1.4V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 0 1-6 0" />
+-            {unread > 0 && (
+-              <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-live px-1 text-[11px] font-bold text-white" aria-hidden>
+-                {unread > 9 ? "9+" : unread}
+-              </span>
+-            )}
+-          </Link>
+-        )}
++        {signedIn && <NotificationBell initial={unread} />}
+         <ThemeToggle initial={theme} />
+       </div>
+     </header>
+diff --git a/web/src/components/notification-bell.tsx b/web/src/components/notification-bell.tsx
+new file mode 100644
+index 0000000..c98ba70
+--- /dev/null
++++ b/web/src/components/notification-bell.tsx
+@@ -0,0 +1,101 @@
++"use client";
++
++import Link from "next/link";
++import { usePathname } from "next/navigation";
++import { useCallback, useEffect, useRef, useState } from "react";
++import { createClient } from "@/lib/supabase/client";
++import { describeNotice, type NoticeRow } from "@/lib/notifications";
++
++const POLL_MS = 20_000;
++const TOAST_MS = 7_000;
++
++/**
++ * The bell in the top bar. Keeps the red unread count fresh (every 20 s, when the tab
++ * regains focus, and on every page change) and pops a small card when a new one arrives.
++ */
++export function NotificationBell({ initial }: { initial: number }) {
++  const path = usePathname();
++  const [unread, setUnread] = useState(initial);
++  const [toast, setToast] = useState<{ title: string; body: string; href: string } | null>(null);
++  const last = useRef(initial);
++  const busy = useRef(false);
++
++  const check = useCallback(async () => {
++    if (busy.current || document.visibilityState === "hidden") return;
++    busy.current = true;
++    try {
++      const sb = createClient();
++      const { count, error } = await sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
++      if (error || count == null) return;
++      if (count > last.current) {
++        const { data } = await sb.from("notifications")
++          .select("id, kind, data, created_at, read_at")
++          .is("read_at", null).order("created_at", { ascending: false }).limit(1);
++        const row = data?.[0] as NoticeRow | undefined;
++        if (row && !location.pathname.startsWith("/me/notifications")) setToast(describeNotice(row));
++      }
++      last.current = count;
++      setUnread(count);
++    } finally {
++      busy.current = false;
++    }
++  }, []);
++
++  // server value changes after router.refresh() (e.g. once the list marks things read)
++  const [seen, setSeen] = useState(initial);
++  if (seen !== initial) { setSeen(initial); setUnread(initial); }
++
++  useEffect(() => { void check(); }, [path, check]);
++
++  useEffect(() => {
++    const id = setInterval(() => void check(), POLL_MS);
++    const onFocus = () => void check();
++    window.addEventListener("focus", onFocus);
++    document.addEventListener("visibilitychange", onFocus);
++    return () => {
++      clearInterval(id);
++      window.removeEventListener("focus", onFocus);
++      document.removeEventListener("visibilitychange", onFocus);
++    };
++  }, [check]);
++
++  useEffect(() => {
++    if (!toast) return;
++    const t = setTimeout(() => setToast(null), TOAST_MS);
++    return () => clearTimeout(t);
++  }, [toast]);
++
++  return (
++    <>
++      <Link href="/me/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
++        className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line text-ink-2 hover:text-ink">
++        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
++          <path d="M15 17h5l-1.4-1.4a2 2 0 0 1-.6-1.4V11a6 6 0 1 0-12 0v3.2a2 2 0 0 1-.6 1.4L4 17h5m6 0a3 3 0 0 1-6 0" />
++        </svg>
++        {unread > 0 && (
++          <span key={unread} className="pop absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-live px-1 text-[11px] font-bold text-white ring-2 ring-surface" aria-hidden>
++            {unread > 9 ? "9+" : unread}
++          </span>
++        )}
++      </Link>
++
++      {toast && (
++        <div role="status" aria-live="polite"
++          className="pop fixed right-4 top-20 z-50 w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-4 shadow-lg">
++          <div className="flex items-start gap-3">
++            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-live" aria-hidden />
++            <Link href={toast.href} onClick={() => setToast(null)} className="min-w-0 flex-1">
++              <p className="text-[15px] font-semibold text-ink">{toast.title}</p>
++              <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{toast.body}</p>
++              <p className="mt-2 text-sm font-semibold text-ink underline-offset-2 hover:underline">Open →</p>
++            </Link>
++            <button type="button" onClick={() => setToast(null)} aria-label="Dismiss"
++              className="-mr-1 -mt-1 grid h-8 w-8 place-items-center rounded-full text-ink-3 hover:bg-surface-2 hover:text-ink">
++              ✕
++            </button>
++          </div>
++        </div>
++      )}
++    </>
++  );
++}

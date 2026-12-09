@@ -1,0 +1,54 @@
+diff --git a/web/src/app/me/notifications/page.tsx b/web/src/app/me/notifications/page.tsx
+index 79c17bd..58b5334 100644
+--- a/web/src/app/me/notifications/page.tsx
++++ b/web/src/app/me/notifications/page.tsx
+@@ -18,6 +18,9 @@ export default async function NotificationsPage() {
+     .select("id, kind, data, created_at, read_at").order("created_at", { ascending: false }).limit(50);
+   const rows = (data ?? []) as unknown as NoticeRow[];
+   const newest = rows.find((r) => !r.read_at)?.id ?? null;
++  // Opening the list reads everything in it. Saved here on the server before the page is sent,
++  // so the bell is already clear when it next checks; this view still highlights what was new.
++  if (newest !== null) await supabase.rpc("mark_notifications_read", { p_upto: rows[0].id });
+ 
+   return (
+     <div className="mx-auto max-w-xl space-y-5">
+diff --git a/web/src/components/notification-bell.tsx b/web/src/components/notification-bell.tsx
+index 096f83f..5efbb5a 100644
+--- a/web/src/components/notification-bell.tsx
++++ b/web/src/components/notification-bell.tsx
+@@ -17,7 +17,7 @@ const TOAST_MS = 7_000;
+ export function NotificationBell({ initial }: { initial: number }) {
+   const path = usePathname();
+   const [unread, setUnread] = useState(initial);
+-  const [toast, setToast] = useState<{ title: string; body: string; href: string } | null>(null);
++  const [toast, setToast] = useState<{ id: number; title: string; body: string; href: string } | null>(null);
+   const busy = useRef(false);
+ 
+   // newest notification id already seen (shown in a pop-up or present when the page loaded);
+@@ -47,7 +47,7 @@ export function NotificationBell({ initial }: { initial: number }) {
+         seenId.current = newest?.id ?? 0;            // first look: don't pop old ones
+       } else if (newest && newest.id > seenId.current) {
+         seenId.current = newest.id;
+-        if (!location.pathname.startsWith("/me/notifications")) setToast(describeNotice(newest));
++        if (!location.pathname.startsWith("/me/notifications")) setToast({ id: newest.id, ...describeNotice(newest) });
+       }
+       setUnread(rows.length);
+     } finally {
+@@ -64,7 +64,7 @@ export function NotificationBell({ initial }: { initial: number }) {
+   useEffect(() => {
+     const id = setInterval(() => void check(), POLL_MS);
+     const onFocus = () => void check();
+-    const onRead = () => setUnread(0);
++    const onRead = () => { setUnread(0); setTimeout(() => void check(), 1500); };
+     const sb = createClient();
+     const channel = sb.channel("my-notifications")
+       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, () => void check())
+@@ -106,7 +106,7 @@ export function NotificationBell({ initial }: { initial: number }) {
+           className="pop fixed right-4 top-20 z-50 w-[min(360px,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-4 shadow-lg">
+           <div className="flex items-start gap-3">
+             <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-live" aria-hidden />
+-            <Link href={toast.href} onClick={() => setToast(null)} className="min-w-0 flex-1">
++            <Link href={toast.href} onClick={() => { void createClient().rpc("mark_notifications_read_ids", { p_ids: [toast.id] }); setUnread((u) => Math.max(0, u - 1)); setToast(null); }} className="min-w-0 flex-1">
+               <p className="text-[15px] font-semibold text-ink">{toast.title}</p>
+               <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{toast.body}</p>
+               <p className="mt-2 text-sm font-semibold text-ink underline-offset-2 hover:underline">Open →</p>

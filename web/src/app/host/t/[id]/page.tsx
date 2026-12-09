@@ -2,16 +2,17 @@ import Link from "next/link";
 import { TestToggle } from "./test-toggle";
 import { notFound } from "next/navigation";
 import { NotAllowed } from "@/components/not-allowed";
-import { ButtonLink, Card, cx, LevelBadge, LiveBadge, Notice, Pill, Section, Stat } from "@/components/ui";
+import { BackLink, ButtonLink, Card, cx, LevelBadge, LiveBadge, Notice, Pill, Section, Stat } from "@/components/ui";
 import { getUserId, getWhoami } from "@/lib/auth";
 import {
-  categoryLabel, DIVISION_LABEL, type Division, fmtDateRange, fmtRating, fmtTime, type Level, LEVEL_ORDER, STATUS_LABEL,
+  categoryLabel, DIVISION_LABEL, type Division, fmtDateRange, fmtDateTime, fmtRating, fmtTime, type Level, LEVEL_ORDER, STATUS_LABEL,
 } from "@/lib/format";
 import { MATCH_SELECT, type MatchRow, type Scoring, sideName } from "@/lib/queries";
 import { createClient } from "@/lib/supabase/server";
 import { AddCategory, CategoryControls, DeleteMatch, DetailsEditor, EntryWithdraw, MatchCreator, PairPool, StatusControls } from "./controls";
 import { SportPill } from "@/components/tournament-card";
 import { type PbSystem, pbRules, systemLabel } from "@/lib/pickleball";
+import { AnnounceForm } from "./announce";
 import { Brands, type Sponsor } from "./brands";
 import { FoodPartners, type HostInvite, type HostStall } from "./food";
 import { AddSingle, ExtraBrackets, LadderAdmin, LeagueAdmin, SocialAdmin } from "./pb-formats";
@@ -37,6 +38,7 @@ const PB_FORMAT_LABEL: Record<string, string> = {
 const TABS = [
   ["overview", "Overview", "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"],
   ["entrants", "Teams", "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c.8-3.5 3.5-5.5 6.5-5.5s5.7 2 6.5 5.5M17 11a2.5 2.5 0 1 0 0-5M17.5 14.5c2.2.3 3.6 1.9 4 4"],
+  ["announce", "Announce", "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"],
   ["draw", "Draw", "M4 5h5v5H4zM4 14h5v5H4zM9 7.5h4v9H9M13 12h7"],
   ["matchday", "Match day", "M3 5h18v14H3zM12 5v14M3 12h18"],
   ["formats", "Match formats", "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4"],
@@ -149,6 +151,12 @@ export default async function ManageTournament({ params, searchParams }: PagePro
   const played = playable.filter((m) => m.status === "final").length;
   const liveNow = playable.filter((m) => m.status === "live");
   const confirmedTeams = all.filter((e) => e.status === "confirmed").length;
+  // everyone the announcement will reach: players on a live entry
+  const announceTo = new Set(all.filter((e) => ["confirmed", "waitlisted", "solo_pool", "pending_partner"].includes(e.status))
+    .flatMap((e) => e.entry_players.filter((p) => p.active).map((p) => p.player_id))).size;
+  const sentAnnouncements = tab === "announce"
+    ? await supabase.from("tournament_announcements").select("id, title, body, recipients, created_at").eq("tournament_id", id).order("created_at", { ascending: false }).limit(20)
+    : { data: [] as { id: string; title: string; body: string; recipients: number; created_at: string }[] };
   const published = drawList.filter((d) => d.status === "published").length;
   const step = stepIndex(t.status, published);
   const now = Date.now();
@@ -182,7 +190,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
     <div className="space-y-6">
       <header className="flex flex-wrap items-end gap-4">
         <div className="min-w-0 flex-1 space-y-1.5">
-          <Link href="/host" className="text-sm font-medium text-ink-2 hover:text-ink">← Tournaments</Link>
+          <BackLink href="/host">Tournaments</BackLink>
           <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[34px]">{t.name}</h1>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-ink-2">
             {t.status === "live" ? <LiveBadge /> : <Pill tone={t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
@@ -239,8 +247,8 @@ export default async function ManageTournament({ params, searchParams }: PagePro
               {next.body && <p className="text-[15px] text-ink-2">{next.body}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <ButtonLink href={next.href} variant="secondary">{next.cta}</ButtonLink>
               <StatusControls tournamentId={t.id} status={t.status} />
+              <ButtonLink href={next.href} variant="secondary">{next.cta}</ButtonLink>
             </div>
           </Card>
           {t.status === "cancelled" && <Notice tone="danger">Cancelled: {t.cancel_reason}</Notice>}
@@ -253,21 +261,43 @@ export default async function ManageTournament({ params, searchParams }: PagePro
             <Stat label="Running late" value={late.length} of="matches" tone={late.length ? "warn" : undefined} note={late.length ? "Shift the schedule" : "On schedule"} />
           </div>
 
-          <div className="flex flex-wrap items-start gap-6">
-            <Card className="min-w-0 flex-[999_1_520px] overflow-hidden">
+          <div className="space-y-6">
+            {alerts.length > 0 ? (
+              <section aria-labelledby="attention" className="space-y-3">
+                <h2 id="attention" className="flex items-center gap-2 text-[17px] font-bold">
+                  Needs attention
+                  <span className="score rounded-full bg-live px-2 text-[15px] text-bg">{alerts.length}</span>
+                </h2>
+                <div className="grid gap-3 md:grid-cols-2">
+                  {alerts.map((a) => (
+                    <div key={a.title} className="flex gap-3 rounded-xl border border-line bg-surface p-4">
+                      <span aria-hidden className={cx("w-1 shrink-0 rounded-full", a.tone === "live" ? "bg-live" : a.tone === "warn" ? "bg-warn" : "bg-lv-med")} />
+                      <div className="min-w-0 space-y-1.5">
+                        <p className="font-semibold">{a.title}</p>
+                        {a.body && <p className="text-[13px] text-ink-2">{a.body}</p>}
+                        <Link href={a.href} className="text-sm font-semibold text-brand">{a.cta} →</Link>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : (
+              <p className="flex items-center gap-2 text-sm text-ink-2"><span aria-hidden className="h-2 w-2 rounded-full bg-brand" />All clear. Nothing needs you right now.</p>
+            )}
+            <Card className="min-w-0 overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-5 py-4">
                 <h2 className="text-[17px] font-bold">Categories</h2>
                 <Link href={tabHref("formats")} className="text-sm font-semibold text-brand">Edit formats</Link>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
+              <div>
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-[12px] uppercase tracking-[0.06em] text-ink-3">
                       <th scope="col" className="px-5 py-3 font-semibold">Category</th>
                       <th scope="col" className="px-2 py-3 font-semibold">Teams</th>
                       <th scope="col" className="px-2 py-3 font-semibold">Stage</th>
-                      <th scope="col" className="w-[34%] px-2 py-3 font-semibold">Played</th>
-                      <th scope="col" className="px-5 py-3"><span className="sr-only">Open</span></th>
+                      <th scope="col" className="hidden w-[30%] px-2 py-3 font-semibold sm:table-cell">Played</th>
+                      <th scope="col" className="px-4 py-3"><span className="sr-only">Open</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -290,13 +320,13 @@ export default async function ManageTournament({ params, searchParams }: PagePro
                           </td>
                           <td className="score px-2 py-4 text-lg font-semibold">{teamsIn}<span className="text-sm text-ink-3">/{c.max_teams}</span></td>
                           <td className="px-2 py-4"><span className="rounded-full bg-surface-2 px-2.5 py-1 text-[13px] whitespace-nowrap">{stage}</span></td>
-                          <td className="px-2 py-4">
+                          <td className="hidden px-2 py-4 sm:table-cell">
                             <span className="flex items-center gap-3">
                               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-line"><span className={cx("block h-full", catTone(c.division, c.level))} style={{ width: `${pct}%` }} /></span>
                               <span className="score min-w-12 text-[15px] text-ink-2">{done}/{cm.length}</span>
                             </span>
                           </td>
-                          <td className="px-5 py-4 text-right"><Link href={tabHref("draw")} className="font-semibold text-brand">Open</Link></td>
+                          <td className="px-4 py-4 text-right"><Link href={tabHref("draw")} className="whitespace-nowrap font-semibold text-brand">Open →</Link></td>
                         </tr>
                       );
                     })}
@@ -304,26 +334,27 @@ export default async function ManageTournament({ params, searchParams }: PagePro
                 </table>
               </div>
             </Card>
-
-            <section aria-labelledby="attention" className="min-w-0 flex-[1_1_300px] space-y-3">
-              <h2 id="attention" className="flex items-center gap-2 text-[17px] font-bold">
-                Needs attention
-                {alerts.length > 0 && <span className="score rounded-full bg-live px-2 text-[15px] text-bg">{alerts.length}</span>}
-              </h2>
-              {alerts.length ? alerts.map((a) => (
-                <div key={a.title} className="flex gap-3 rounded-xl border border-line bg-surface p-4">
-                  <span aria-hidden className={cx("w-1 shrink-0 rounded-full", a.tone === "live" ? "bg-live" : a.tone === "warn" ? "bg-warn" : "bg-lv-med")} />
-                  <div className="min-w-0 space-y-1.5">
-                    <p className="font-semibold">{a.title}</p>
-                    {a.body && <p className="text-[13px] text-ink-2">{a.body}</p>}
-                    <Link href={a.href} className="text-sm font-semibold text-brand">{a.cta} →</Link>
-                  </div>
-                </div>
-              )) : (
-                <p className="rounded-xl border border-dashed border-line p-4 text-sm text-ink-2">All clear. Nothing needs you right now.</p>
-              )}
-            </section>
           </div>
+        </div>
+      )}
+
+      {tab === "announce" && (
+        <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+          <AnnounceForm tournamentId={t.id} entrants={announceTo} />
+          <Card className="space-y-3 p-5">
+            <h2 className="text-[17px] font-bold">Sent so far</h2>
+            {(sentAnnouncements.data ?? []).length === 0 ? <p className="text-sm text-ink-2">Nothing yet. Your announcements will be listed here.</p> : (
+              <ul className="space-y-3">
+                {(sentAnnouncements.data ?? []).map((a) => (
+                  <li key={a.id} className="rounded-xl border border-line p-3">
+                    <p className="font-semibold">{a.title}</p>
+                    <p className="mt-0.5 whitespace-pre-line text-sm text-ink-2">{a.body}</p>
+                    <p className="mt-1.5 text-xs text-ink-3">{fmtDateTime(a.created_at)} · sent to {a.recipients} {a.recipients === 1 ? "player" : "players"}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
         </div>
       )}
 

@@ -4,6 +4,8 @@ import { type NextRequest, NextResponse } from "next/server";
 /** Keeps the Supabase session fresh on every page request. Authorisation is
  *  NOT decided here — the database enforces every rule (RLS + RPC checks). */
 export async function proxy(request: NextRequest) {
+  // signed-out visitors have no session to refresh: skip the auth round trip entirely
+  if (!request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) return NextResponse.next({ request });
   let response = NextResponse.next({ request });
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
