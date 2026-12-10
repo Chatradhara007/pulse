@@ -1,5 +1,0 @@
-# Keep LF everywhere (the repo was authored with LF; Windows tools add CRLF)
-* text=auto eol=lf
-*.png binary
-*.ico binary
-*.docx binary
