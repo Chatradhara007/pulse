@@ -1,5 +1,0 @@
-ultralytics>=8.3      # the person detector (YOLO11). AGPL-3.0: see README before commercial use
-opencv-python>=4.8
-numpy>=1.24
-scipy>=1.10
-matplotlib>=3.7
