@@ -14,7 +14,7 @@ const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const JOB_SECRET = Deno.env.get("JOB_SECRET");
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "http://localhost:3000").replace(/\/$/, "");
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-const EMAIL_FROM = Deno.env.get("EMAIL_FROM") ?? "PULSE Padel <no-reply@pulse.test>";
+const EMAIL_FROM = Deno.env.get("EMAIL_FROM") ?? "PULSE <no-reply@pulse.test>";
 const MAILPIT_URL = Deno.env.get("MAILPIT_URL");
 
 const json = (body: unknown, status = 200) =>

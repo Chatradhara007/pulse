@@ -20,28 +20,72 @@ const fmtDate = (d: unknown) => {
   return t.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 };
 
-function layout(site: string, title: string, lines: string[], button?: { label: string; href: string }): string {
-  const body = lines.map((l) => `<p style="margin:0 0 14px;font-size:16px;line-height:1.5;color:#1f2933">${l}</p>`).join("");
-  const btn = button
-    ? `<p style="margin:24px 0"><a href="${esc(button.href)}" style="background:#0f766e;color:#fff;text-decoration:none;padding:14px 22px;border-radius:10px;font-weight:600;font-size:16px;display:inline-block">${esc(button.label)}</a></p>`
-    : "";
-  return `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:-apple-system,Segoe UI,Roboto,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="100%" style="max-width:520px;background:#fff;border-radius:14px;padding:28px">
-<tr><td>
-<p style="margin:0 0 18px;font-weight:800;letter-spacing:.08em;color:#0f766e">PULSE PADEL</p>
-<h1 style="margin:0 0 16px;font-size:22px;color:#111827">${esc(title)}</h1>
-${body}${btn}
-<p style="margin:24px 0 0;font-size:13px;color:#6b7280">You're getting this because you have a PULSE account. <a href="${esc(site)}" style="color:#6b7280">${esc(site.replace(/^https?:\/\//, ""))}</a></p>
-</td></tr></table></td></tr></table></body></html>`;
+/** Extra blocks for receipt-style emails. Values are plain text; escaped here. */
+interface Extra {
+  eyebrow?: string;
+  amount?: { value: string; caption: string };
+  rows?: [label: string, value: string][];
+  rules?: { title: string; items: string[] };
 }
 
-const plain = (title: string, lines: string[], button?: { label: string; href: string }) =>
-  [title, "", ...lines.map((l) => l.replace(/<[^>]+>/g, "")), ...(button ? ["", `${button.label}: ${button.href}`] : [])].join("\n");
+// PULSE tokens (web/src/app/globals.css). Gmail ignores web fonts, so Inter and
+// Oswald show where the client supports them, with close fallbacks elsewhere.
+const C = { page: "#f3f4f2", card: "#ffffff", ink: "#0f1214", ink2: "#4a535b", ink3: "#69727a", line: "#dce0e3",
+  dark: "#0d0f11", ball: "#d8f34a", brand: "#4f6b00", onDark: "#f2f4f5" };
+const SANS = "Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+const NUM = "Oswald,'Arial Narrow','Roboto Condensed','Segoe UI',Arial,sans-serif";
+
+function layout(site: string, title: string, lines: string[], button?: { label: string; href: string }, x: Extra = {}): string {
+  const body = lines.map((l) => `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${C.ink2}">${l}</p>`).join("");
+  const eyebrow = x.eyebrow
+    ? `<p style="margin:28px 0 8px;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:${C.ball}">${esc(x.eyebrow)}</p>`
+    : `<div style="height:24px;line-height:24px">&nbsp;</div>`;
+  const rows = (x.rows ?? []).map(([k, v]) => `<tr>
+<td style="padding:11px 0;border-top:1px solid ${C.line};font-size:13px;color:${C.ink3}">${esc(k)}</td>
+<td align="right" style="padding:11px 0;border-top:1px solid ${C.line};font-size:14px;font-weight:600;color:${C.ink};word-break:break-all">${esc(v)}</td></tr>`).join("");
+  const receipt = x.amount || rows
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.page}" style="background:${C.page};border-radius:14px;margin:6px 0 22px"><tr><td style="padding:18px 20px 8px">
+${x.amount ? `<p style="margin:0;font-family:${NUM};font-size:40px;line-height:1;font-weight:700;color:${C.ink}">${esc(x.amount.value)}</p>
+<p style="margin:6px 0 14px;font-size:13px;color:${C.ink3}">${esc(x.amount.caption)}</p>` : ""}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table></td></tr></table>`
+    : "";
+  const rules = x.rules
+    ? `<p style="margin:4px 0 10px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:${C.ink3}">${esc(x.rules.title)}</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px">${x.rules.items.map((r, i) => `<tr>
+<td width="30" valign="top" style="padding:5px 0;font-family:${NUM};font-size:15px;font-weight:700;color:${C.brand}">${i + 1}</td>
+<td style="padding:5px 0;font-size:14px;line-height:1.55;color:${C.ink2}">${esc(r)}</td></tr>`).join("")}</table>`
+    : "";
+  const btn = button
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 4px"><tr><td align="center" bgcolor="${C.ball}" style="border-radius:999px">
+<a href="${esc(button.href)}" style="display:block;padding:15px 22px;font-family:${SANS};font-size:15px;font-weight:700;color:${C.dark};text-decoration:none">${esc(button.label)}</a></td></tr></table>`
+    : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Oswald:wght@700&display=swap" rel="stylesheet"></head>
+<body style="margin:0;padding:0;background:${C.page};font-family:${SANS}">
+<div style="display:none;max-height:0;overflow:hidden">${esc((lines[0] ?? title).replace(/<[^>]+>/g, ""))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.page}"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
+<tr><td bgcolor="${C.dark}" style="background:${C.dark};border-radius:20px 20px 0 0;padding:24px 28px 26px">
+<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td width="28" style="font-size:0;line-height:0"><img src="${esc(site)}/pulse-ball.png" width="28" height="28" alt="" style="display:block;border:0"></td>
+<td style="padding-left:8px;font-size:16px;font-weight:800;letter-spacing:.1em;color:${C.onDark}">PULSE</td></tr></table>
+${eyebrow}<h1 style="margin:0;font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:800;color:${C.onDark}">${esc(title)}</h1>
+</td></tr>
+<tr><td bgcolor="${C.card}" style="background:${C.card};border-radius:0 0 20px 20px;padding:26px 28px 28px">${body}${receipt}${rules}${btn}</td></tr>
+<tr><td align="center" style="padding:18px 20px 0;font-size:12px;line-height:1.6;color:${C.ink3}">You're getting this because you have a PULSE account.<br><a href="${esc(site)}" style="color:${C.ink3}">${esc(site.replace(/^https?:\/\/(www\.)?/, ""))}</a></td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+const plain = (title: string, lines: string[], button?: { label: string; href: string }, x: Extra = {}) =>
+  [title, "", ...lines.map((l) => l.replace(/<[^>]+>/g, "")),
+    ...(x.amount ? ["", `${x.amount.value} (${x.amount.caption})`] : []),
+    ...(x.rows ?? []).map(([k, v]) => `${k}: ${v}`),
+    ...(x.rules ? ["", x.rules.title, ...x.rules.items.map((r, i) => `${i + 1}. ${r}`)] : []),
+    ...(button ? ["", `${button.label}: ${button.href}`] : [])].join("\n");
 
 export function render(template: string, d: Data, site: string): Rendered {
-  const mk = (subject: string, title: string, lines: string[], button?: { label: string; href: string }) => ({
-    subject, html: layout(site, title, lines, button), text: plain(title, lines, button),
+  const mk = (subject: string, title: string, lines: string[], button?: { label: string; href: string }, x?: Extra) => ({
+    subject, html: layout(site, title, lines, button, x), text: plain(title, lines, button, x),
   });
 
   switch (template) {
@@ -111,16 +155,30 @@ export function render(template: string, d: Data, site: string): Rendered {
         "Matches already played keep their original players. Upcoming matches now show the new team.",
       ], { label: "See the draw", href: `${site}/tournaments/${d.tournament_id}?tab=draw` });
     case "host_access_granted": {
-      const what = d.quota == null ? "unlimited tournaments" : `${esc(d.quota)} ${Number(d.quota) === 1 ? "tournament" : "tournaments"}`;
+      const what = d.quota == null ? "Unlimited" : String(d.quota);
       const until = d.ends_at
-        ? `until <b>${esc(new Date(String(d.ends_at)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }))}</b>`
-        : "with no end date: it lasts until you end your tournament";
-      return mk(`You can host on PULSE — ${d.plan}`, "Payment received. You're a host.", [
-        `Thanks${d.name ? `, ${esc(d.name)}` : ""}. Your <b>${esc(d.plan)}</b> plan (₹${esc(d.amount)}) is active: ${what}, ${until}.`,
-        "Run one tournament at a time. A tournament counts as done when you press <b>Submit results</b>; until then you stay its host, even if the plan ends.",
-        `Payment reference: ${esc(d.payment_id)}`,
-      ], { label: "Create a tournament", href: `${site}/host/new` });
+        ? new Date(String(d.ends_at)).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+        : "No end date";
+      return mk(`You can host on PULSE — ${d.plan}`, "You're a host.", [
+        `Thanks${d.name ? `, ${esc(d.name)}` : ""}. Your <b style="color:#0f1214">${esc(d.plan)}</b> plan is active.`,
+      ], { label: "Create a tournament", href: `${site}/host/new` }, {
+        eyebrow: "Payment received",
+        amount: { value: `₹${Number(d.amount ?? 0).toLocaleString("en-IN")}`, caption: `${d.plan} plan · paid` },
+        rows: [["Tournaments", what], ["Valid until", until], ["Payment reference", String(d.payment_id ?? "")]],
+        rules: { title: "How your plan works", items: [
+          "Run one tournament at a time.",
+          "A tournament counts as done when you press Submit results.",
+          d.ends_at ? "If your plan ends mid-event, you stay its host until you submit." : "Your plan stays open until you end that tournament.",
+        ] },
+      });
     }
+    case "admin_payment_issue":
+      return mk(`Payment needs a look: ${d.buyer ?? "unknown checkout"}`, "A host payment needs a person", [
+        `<b>${esc(d.problem)}</b>`,
+        `Buyer: ${esc(d.name)} · ${esc(d.buyer)} · ${esc(d.phone)}. Plan ${esc(d.plan)}, ₹${esc(d.amount)}.`,
+        `Razorpay payment: ${esc(d.payment_id)} · checkout ${esc(d.application_id)}`,
+        "Check the payment in the Razorpay dashboard. If the money arrived, press Mark paid; if it was paid twice, refund one.",
+      ], { label: "Open host checkouts", href: `${site}/admin/hosts` });
     case "host_access_ended":
       return mk(`Your ${d.plan} host plan has ended`, "Your host plan has ended", [
         `Your <b>${esc(d.plan)}</b> plan has run its course and all its tournaments are ended. Your tournaments and results stay on PULSE.`,

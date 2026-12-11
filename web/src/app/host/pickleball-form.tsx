@@ -222,11 +222,11 @@ export function PickleballForm({ sport = "pickleball" }: { sport?: GameSport }) 
                 {usesKo(c.format) && presetSelect(c.ko, (v) => set(i, { ko: v }), "Knockout matches")}
                 {usesKo(c.format) && presetSelect(c.final, (v) => set(i, { final: v }), "Final", true)}
                 {c.format !== "league" && (
-                  <Field label={individual(c) ? "Max players" : "Max teams"}><input type="number" min={2} max={256} className={inputCls} value={c.max_teams}
-                    onChange={(e) => set(i, { max_teams: Math.max(2, Math.min(256, Number(e.target.value) || 2)) })} /></Field>
+                  <Field label={individual(c) ? "Max players" : "Max teams"}><input type="number" min={2} max={256} className={inputCls} required value={c.max_teams || ""}
+                    onChange={(e) => set(i, { max_teams: Math.min(256, Number(e.target.value) || 0) })} /></Field>
                 )}
                 {c.format !== "league" && (
-                  <Field label={individual(c) ? "Entry fee (₹ per player)" : "Entry fee (₹ per team)"}><input type="number" min={0} className={inputCls} value={c.entry_fee}
+                  <Field label={individual(c) ? "Entry fee (₹ per player)" : "Entry fee (₹ per team)"}><input type="number" min={0} className={inputCls} placeholder="0" value={c.entry_fee || ""}
                     onChange={(e) => set(i, { entry_fee: Math.max(0, Number(e.target.value) || 0) })} /></Field>
                 )}
                 {(c.format === "americano" || c.format === "mexicano") && (

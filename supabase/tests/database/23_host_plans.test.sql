@@ -35,6 +35,10 @@ select throws_ok($$ select public.start_host_application('monthly', 'Mo Host', '
   '22023', null, 'a malformed GSTIN is refused');
 select throws_ok($$ select public.start_host_application('monthly', 'Mo Host', '123', 'Club', 'Hyderabad') $$,
   '22023', null, 'a short phone number is refused');
+select throws_ok($$ select public.start_host_application('monthly', 'Mo Host', '98765432101', 'Club', 'Hyderabad') $$,
+  '22023', null, 'an 11-digit number is refused');
+select throws_ok($$ select public.start_host_application('monthly', 'Mo Host', '98765abcde', 'Club', 'Hyderabad') $$,
+  '22023', null, 'letters are refused');
 insert into pg_temp.ctx select 'app_m', public.start_host_application('monthly', 'Mo Host', '98765 43210', 'Rally Club', 'Hyderabad', 'Gachibowli', '36ABCDE1234F1Z5', 'Rally Club LLP')::text;
 select is((select amount_inr from public.host_applications where id = (select v::uuid from pg_temp.ctx where k = 'app_m')), 1500, 'checkout records the plan price');
 select throws_ok($$ select public.activate_host_subscription((select v::uuid from pg_temp.ctx where k = 'app_m'), 'pay_fake', 150000) $$,

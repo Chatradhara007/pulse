@@ -159,11 +159,11 @@ export function TournamentForm() {
         <Step n={3} title="Rules for every category" sub="You can change these later." />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Teams per category">
-            <input type="number" min={2} max={256} className={cx(inputCls, "score text-lg")} value={base.max_teams}
+            <input type="number" min={2} max={256} className={cx(inputCls, "score text-lg")} required value={base.max_teams || ""}
               onChange={(e) => setBase({ ...base, max_teams: Number(e.target.value) })} />
           </Field>
           <Field label="Entry fee per team (₹)" hint="0 for a free event.">
-            <input type="number" min={0} step={100} className={cx(inputCls, "score text-lg")} value={base.entry_fee}
+            <input type="number" min={0} className={cx(inputCls, "score text-lg")} placeholder="0" value={base.entry_fee || ""}
               onChange={(e) => setBase({ ...base, entry_fee: Number(e.target.value) })} />
           </Field>
         </div>
@@ -189,9 +189,9 @@ export function TournamentForm() {
                     </summary>
                     <div className="mt-3 space-y-3">
                       <div className="grid gap-3 sm:grid-cols-2">
-                        <Field label="Teams"><input type="number" min={2} max={256} className={inputCls} value={c.max_teams}
+                        <Field label="Teams"><input type="number" min={2} max={256} className={inputCls} required value={c.max_teams || ""}
                           onChange={(e) => setOne(c.k, { max_teams: Number(e.target.value) })} /></Field>
-                        <Field label="Fee (₹)"><input type="number" min={0} step={100} className={inputCls} value={c.entry_fee}
+                        <Field label="Fee (₹)"><input type="number" min={0} className={inputCls} placeholder="0" value={c.entry_fee || ""}
                           onChange={(e) => setOne(c.k, { entry_fee: Number(e.target.value) })} /></Field>
                       </div>
                       <ScoringEditor value={c.scoring} onChange={(v) => setOne(c.k, { scoring: v })} compact />
