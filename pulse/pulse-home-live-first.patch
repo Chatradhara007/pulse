@@ -1,0 +1,71 @@
+diff --git a/web/src/app/page.tsx b/web/src/app/page.tsx
+index 2bafc84..b521fd0 100644
+--- a/web/src/app/page.tsx
++++ b/web/src/app/page.tsx
+@@ -2,7 +2,7 @@ import Link from "next/link";
+ import { LiveMatches } from "@/components/live-matches";
+ import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/components/tournament-card";
+ import {
+-  ButtonLink, CourtGraphic, Icon, ICONS, LiveBadge, Pill, Section, StatStrip,
++  ButtonLink, CourtGraphic, Icon, ICONS, LiveBadge, Pill, Section,
+ } from "@/components/ui";
+ import { getWhoami } from "@/lib/auth";
+ import { fmtDateRange, plural, STATUS_LABEL } from "@/lib/format";
+@@ -16,14 +16,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
+   const me = await getWhoami();
+   const today = new Date().toISOString().slice(0, 10);
+ 
+-  const [live, liveEvents, upcoming, players, played, events] = await Promise.all([
++  const [live, liveEvents, upcoming] = await Promise.all([
+     supabase.from("matches").select(MATCH_SELECT).eq("status", "live").limit(20),
+     supabase.from("tournaments").select(TOURNAMENT_SELECT).eq("status", "live").eq("is_test", false).order("starts_on").limit(6),
+     supabase.from("tournaments").select(TOURNAMENT_SELECT).in("status", ["open", "closed"]).eq("is_test", false)
+-      .gte("ends_on", today).order("starts_on").limit(9),
+-    supabase.from("players").select("id", { count: "exact", head: true }).is("merged_into", null).is("removed_at", null),
+-    supabase.from("matches").select("id", { count: "exact", head: true }).eq("status", "final"),
+-    supabase.from("tournaments").select("id", { count: "exact", head: true }).in("status", ["live", "completed", "submitted"]).eq("is_test", false),
++      .gte("ends_on", today).order("starts_on").limit(2),
+   ]);
+ 
+   // A live event with no matches yet (a league before its first match day) isn't "on now" for the public.
+@@ -55,23 +52,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
+         </div>
+       </section>
+ 
+-      <StatStrip items={[
+-        { label: "Players", value: players.count ?? 0 },
+-        { label: "Matches scored", value: played.count ?? 0 },
+-        { label: "Events run", value: events.count ?? 0 },
+-        { label: "Live now", value: <span className={(live.data?.length ?? 0) > 0 ? "text-live" : undefined}>{live.data?.length ?? 0}</span> },
+-      ]} />
+-
+-      <Section title="Upcoming tournaments" action={<Link href="/tournaments" className="text-sm font-semibold text-brand">See all</Link>}>
+-        {upcomingRows.length > 0 ? (
+-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+-            {upcomingRows.map((t) => <TournamentCard key={t.id} t={t} showSport />)}
+-          </div>
+-        ) : (
+-          <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-ink-2">No tournaments open for registration yet. New events show up here as soon as a host opens them.</p>
+-        )}
+-      </Section>
+-
+       <Section title="Live now">
+         <div className="mb-4 inline-flex gap-1 rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
+           {([[null, "All sports"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
+@@ -88,6 +68,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
+           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">{onNow.slice(1).map((t) => <TournamentCard key={t.id} t={t} />)}</div>
+         </Section>
+       )}
++      <Section title="Upcoming tournaments" action={<Link href="/tournaments" className="text-sm font-semibold text-brand">See all</Link>}>
++        {upcomingRows.length > 0 ? (
++          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
++            {upcomingRows.map((t) => <TournamentCard key={t.id} t={t} showSport />)}
++          </div>
++        ) : (
++          <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-ink-2">No tournaments open for registration yet. New events show up here as soon as a host opens them.</p>
++        )}
++      </Section>
++
+     </div>
+   );
+ }

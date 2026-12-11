@@ -187,10 +187,16 @@ const chevron = (
   </svg>
 );
 
+<<<<<<< HEAD
 /** The one way back, on every page: returns to the page you came from ("Back"); opened
  *  directly from a shared link, it goes to `href` and names that page instead. */
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return <SmartBackLink href={href} label={children} className={backCls} icon={chevron} />;
+=======
+/** The one way back, on every page: a chevron and the name of the page it returns to. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return <Link href={href} className={backCls}>{chevron}<span className="truncate">{children}</span></Link>;
+>>>>>>> 3e3bfabeba71a4356a29e0989733a0f2128b2203
 }
 
 /** Same look, for a step inside a flow (no navigation). */

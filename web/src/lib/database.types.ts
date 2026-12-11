@@ -1078,10 +1078,13 @@ isOneToOne: false
 { Args: { "p_sport"?: string }; Returns: { "player_id": string,"full_name": string,"gender": string | null,"played": number,"won": number,"lost": number,"games_for": number,"games_against": number }[] },
 "mark_notifications_read":
 { Args: { "p_upto"?: number }; Returns: undefined },
+<<<<<<< HEAD
 "mark_notifications_read_ids":
 { Args: { "p_ids": number[] }; Returns: undefined },
 "clear_notifications":
 { Args: { "p_ids"?: number[] }; Returns: number },
+=======
+>>>>>>> 3e3bfabeba71a4356a29e0989733a0f2128b2203
 "post_announcement":
 { Args: { "p_tournament": string,"p_title": string,"p_body": string }; Returns: number },
 "is_entrant_of":

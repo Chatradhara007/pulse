@@ -1,0 +1,114 @@
+# PULSE video analytics settings: every threshold and weight lives here, never in code.
+#
+# A change is a pull request with a version bump and a changelog line; changes to
+# formulas or weights need the data-science lead and the padel coach to approve
+# (build plan §15.2, §15.6). On merge, a backfill re-scores affected matches.
+#
+# Units: metres, seconds, km/h, m/s. Court: X 0-10 sidewall to sidewall,
+# Y 0-20 back glass to back glass, net at Y = 10.
+
+version: "2026.11.0"
+changelog:
+  - "2026.11.0 · first version from the build plan §17.3, plus per-level thresholds (V13),
+    speed bands (V14), score-log sync (V10, V11) and venue quality baselines (V1)"
+
+court:
+  width_m: 10.0
+  length_m: 20.0
+  net_y_m: 10.0
+  net_cord_m: 0.88
+  service_line_from_glass_m: 3.0
+  back_glass_m: 3.0
+  back_mesh_top_m: 4.0
+  side_glass_m: 3.0
+
+zones:                         # by distance to the net, d_net = |Y - 10|
+  net_max_m: 3.0               # alternative in source: 2-3 m
+  transition_max_m: 7.0        # 3-7 m is no-man's land; beyond is the baseline pocket
+
+capture:
+  min_height_px: 1080
+  min_fps: 30
+  preferred_fps: 60
+  positional_fps: 10           # player positions are sampled at 10-15 fps
+  hit_window_frames: [-15, 30] # pose and shot classification only inside this window
+
+score_sync:                    # volunteer score log -> video (V10, V11)
+  tap_tolerance_s: 3.0
+  reanchor_every: game         # re-sync at the first serve of every game
+  gap_flag_s: 60
+
+tracking:
+  players_on_court: 4
+  keep_alive_outside_cage_s: 10    # chasing por tres / por cuatro (V7)
+  max_step_speed_ms: 7.0           # faster steps are tracking noise
+  id_switch_alert_per_set: 2
+
+events:
+  contact_to_wrist_m: 1.2          # alternative 1.5
+  attribution_wrist_speed_ms: 18
+  transition_start_d_net_m: 7.0    # alternative 6.5
+  transition_arrive_d_net_m: 3.0
+  transition_window_s: 2.5
+  net_retreat_d_net_m: 6.0
+  lob_apex: "above_back_glass_top" # pixel proxy, replaces Z > 3.5 m (audit point 2)
+  deep_ball_d_glass_m: 1.8
+  chiquita_net_clearance_m: 0.30
+  sprint_ms: 3.5
+  accel_ms2: 2.5
+  decel_ms2: -2.5
+  middle_conflict_radius_m: 1.2
+  encroach_m: 0.75
+
+# Speed rules use bands, not single cut-offs, and differ by level (V13, V14).
+# medium = Intermediate. Far-court speeds get the wider band automatically.
+speed_bands_kmh:
+  beginner: { slow_below: 40, fast_above: 60 }
+  medium:   { slow_below: 50, fast_above: 68 }
+  pro:      { slow_below: 60, fast_above: 75 }
+far_court_band_widen_pct: 15
+
+outcomes:
+  unforced_error:
+    incoming_band: slow             # build plan: < 60 km/h at pro level
+    striker_speed_below_ms: 2.5
+    balanced_pose: "PENDING: numeric rule to be set with the coach (audit point 3)"
+  pressure_incoming_band: fast      # build plan: 75 km/h (alternative 65)
+  assist:
+    opponent_contact_below_m: 0.88
+    reply_speed_below_kmh: 40
+    qsr_weight: 1.2
+  lookahead_shots: 2
+
+# PPRI sub-feature parameters (build plan §11.3). Kept for the metrics code and
+# its unit tests; nothing here is shown to players until the rating is released.
+ppri_features:
+  sync: { alpha: 0.5, beta: 0.5, sigma2_target_m2: 0.6, y_penalty_m: 2.5 }
+  twr_weights: { single_glass: 0.30, double_glass: 0.70 }   # alternative 0.35 / 0.65
+  ske_lambda: 1.5
+  bve_h_danger_m: 1.1                                       # alternative 1.2
+  dca: { back_pocket_m: 1.5, rebound_pct_of_glass: 15 }     # PENDING: re-check for groundstrokes
+  poach_bands_reves_rh: { full_below_x: 4.2, half_below_x: 5.0 }
+  empty_denominator_value: 50
+
+# Rating weights and league constants: PENDING the statistics team's design.
+# Placeholders only, so code and tests have a shape to read. Do not publish.
+rating:
+  status: pending_stats_team
+  sub_index_weights:
+    reves: { T: 0.20, S: 0.25, D: 0.15, A: 0.40 }
+    drive: { T: 0.30, S: 0.25, D: 0.35, A: 0.10 }
+    flex:  { T: 0.25, S: 0.25, D: 0.25, A: 0.25 }
+  normalisation_k: 1.2
+  normalisation_pools: per_level          # V13: Beginner / Intermediate / Advanced
+  min_filmed_players_for_percentiles: 40
+  clutch: { scale: 0.10, sigma_delta_fallback: 0.10, min_hl_points: 30, timed_formats: 1.0 }
+  confidence_tau: { ppri_rallies: 300, defensive_events: 80 }
+  replacement_ppri: 42                    # below the league mean of 50 (audit point 1)
+  valuation_gamma: 1.8
+
+quality:                        # per venue and lighting condition (V1, V5)
+  gates_by_condition: [indoor_day, indoor_floodlit, outdoor]
+  reproj_error_max_m: { near: 0.10, far: 0.25 }
+  ball_visibility_drop_alert_pct: 15     # vs the venue's stored baseline
+  ambiguous_attribution_max: 0.10
