@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { initials, type Level, levelLabel } from "@/lib/format";
+import { SmartBackLink } from "@/components/smart-back";
 
 export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
@@ -186,9 +187,10 @@ const chevron = (
   </svg>
 );
 
-/** The one way back, on every page: a chevron and the name of the page it returns to. */
+/** The one way back, on every page: returns to the page you came from ("Back"); opened
+ *  directly from a shared link, it goes to `href` and names that page instead. */
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
-  return <Link href={href} className={backCls}>{chevron}<span className="truncate">{children}</span></Link>;
+  return <SmartBackLink href={href} label={children} className={backCls} icon={chevron} />;
 }
 
 /** Same look, for a step inside a flow (no navigation). */
@@ -232,6 +234,40 @@ export function Stat({ label, value, of, note, tone }: { label: string; value: R
         {value}{of != null && <span className="text-xl text-ink-3 md:text-2xl"> {of}</span>}
       </div>
       {note && <div className="mt-1 text-[13px] text-ink-2">{note}</div>}
+    </div>
+  );
+}
+
+
+/** Primary switch for a page (Upcoming / Live / Past, or the sport on the leaderboard):
+ *  underlined tabs on one hairline, the same look as the menu in the header. */
+export function LinkTabs({ label, items }: { label: string; items: { key: string; text: ReactNode; href: string; active: boolean }[] }) {
+  return (
+    <div className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0" role="tablist" aria-label={label}>
+      <div className="flex min-w-max gap-6 border-b border-line">
+        {items.map((x) => (
+          <Link key={x.key} href={x.href} scroll={false} role="tab" aria-selected={x.active}
+            className={cx("relative inline-flex items-center gap-1.5 pb-3 text-[15px] font-semibold transition-colors",
+              x.active ? "text-ink after:absolute after:inset-x-0 after:-bottom-px after:h-[2px] after:rounded-full after:bg-brand" : "text-ink-2 hover:text-ink")}>
+            {x.text}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Secondary filters (sport, men / women, level): small chips that all share one height. */
+export function FilterChips({ label, items }: { label: string; items: { key: string; text: ReactNode; href: string; active: boolean }[] }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label={label}>
+      {items.map((x) => (
+        <Link key={x.key} href={x.href} scroll={false} role="tab" aria-selected={x.active}
+          className={cx("inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition",
+            x.active ? "border-ink bg-ink text-bg" : "border-line bg-surface text-ink-2 hover:border-ink-3 hover:text-ink")}>
+          {x.text}
+        </Link>
+      ))}
     </div>
   );
 }

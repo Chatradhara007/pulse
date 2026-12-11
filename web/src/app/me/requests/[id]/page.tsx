@@ -29,7 +29,7 @@ export default async function RequestPage({ params }: PageProps<"/me/requests/[i
 
   return (
     <div className="mx-auto max-w-md space-y-5">
-      <PageHeader back={{ href: "/me", label: "Profile" }} title="Partner request" />
+      <PageHeader back={{ href: "/me/notifications", label: "Notifications" }} title="Partner request" />
       {!q || q.to_player !== me.player_id ? (
         <Notice tone="danger">This request isn&apos;t for the account you&apos;re signed in with ({me.email}).</Notice>
       ) : (

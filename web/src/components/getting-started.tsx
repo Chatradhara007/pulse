@@ -14,7 +14,7 @@ export function GettingStarted({ signedIn, hasProfile }: { signedIn: boolean; ha
   const current = signedIn ? 1 : 0;
   const cta = signedIn ? { href: "/me/profile" } : { href: "/login" };
   return (
-    <Card className="p-4 md:p-6">
+    <Card className="p-4 md:px-5">
       {/* the whole card is the next step: what to do, how far along you are, and a tap target */}
       <Link href={cta.href} className="group -m-1 flex items-center gap-3.5 rounded-xl p-1">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-brand text-brand-ink" aria-hidden>
@@ -33,20 +33,6 @@ export function GettingStarted({ signedIn, hasProfile }: { signedIn: boolean; ha
         </span>
         <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
       </Link>
-      <ol className="mt-4 hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className={cx("flex gap-3 rounded-xl p-3", i === current ? "bg-brand-soft" : i < current ? "opacity-60" : "")}>
-            <span className={cx("score grid h-7 w-7 shrink-0 place-items-center rounded-full text-base font-bold",
-              i < current ? "bg-brand text-brand-ink" : i === current ? "bg-ink text-bg" : "border border-line text-ink-3")}>
-              {i < current ? "✓" : i + 1}
-            </span>
-            <span className="min-w-0 space-y-0.5">
-              <span className="block text-[15px] font-semibold">{s.title}</span>
-              <span className="block text-[13px] text-ink-2">{s.body}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
     </Card>
   );
 }

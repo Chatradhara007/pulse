@@ -3,6 +3,7 @@ import { Inter, Oswald } from "next/font/google";
 import { cookies } from "next/headers";
 import { Footer } from "@/components/footer";
 import { BottomNav, TopNav } from "@/components/nav";
+import { NavDepthTracker } from "@/components/smart-back";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId, getWhoami } from "@/lib/auth";
 import "./globals.css";
@@ -12,8 +13,9 @@ const body = Inter({ variable: "--font-body", subsets: ["latin"], display: "swap
 const scoreFace = Oswald({ variable: "--font-score-face", subsets: ["latin"], weight: ["500", "600", "700"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "PULSE Padel — live scores & results, Hyderabad", template: "%s · PULSE Padel" },
-  description: "Live scores, draws and results for padel in Hyderabad.",
+  title: { default: "PULSE", template: "%s · PULSE" },
+  description: "Tournaments, live scores and player ratings for padel, pickleball and badminton in Hyderabad.",
+  applicationName: "PULSE",
 };
 
 /** Same look on every device: dark unless the person switched to light. */
@@ -50,6 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-12 md:px-6 md:pb-16">{children}</main>
         <Footer />
         <BottomNav />
+        <NavDepthTracker />
       </body>
     </html>
   );

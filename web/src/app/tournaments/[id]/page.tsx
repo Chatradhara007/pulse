@@ -168,11 +168,21 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           const n = allEntries.filter((e) => e.category_id === c.id && e.status === "confirmed").length;
           const wl = allEntries.filter((e) => e.category_id === c.id && e.status === "waitlisted").length;
           return (
-            <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
-              <span className="font-semibold">{DIVISION_LABEL[c.division]} <LevelBadge level={c.level} className="ml-1" /></span>
-              <span className="text-ink-2 tabular">
-                {c.format === "league" && isPbEvent ? "Team league · squads picked by the organiser" : `${n}/${c.max_teams} ${individualCat(c) ? "players" : "teams"}${wl ? ` · ${wl} waiting` : ""}`} · {scoringLabel(c.scoring)}{c.entry_fee ? ` · ₹${c.entry_fee}` : ""}
-              </span>
+            <div key={c.id} className="flex items-center gap-4 px-4 py-3.5">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">{DIVISION_LABEL[c.division]} <LevelBadge level={c.level} /></p>
+                <p className="mt-0.5 text-[13px] text-ink-2">
+                  {c.format === "league" && isPbEvent ? "Team league · squads picked by the organiser · " : ""}{scoringLabel(c.scoring)}{c.entry_fee ? ` · ₹${c.entry_fee}` : ""}{wl ? ` · ${wl} waiting` : ""}
+                </p>
+              </div>
+              {!(c.format === "league" && isPbEvent) && (
+                <div className="w-28 shrink-0 text-right">
+                  <p className="text-sm font-semibold tabular">{n}<span className="font-normal text-ink-3">/{c.max_teams} {individualCat(c) ? "players" : "teams"}</span></p>
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line" aria-hidden>
+                    <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, Math.round((n / Math.max(1, c.max_teams)) * 100))}%` }} />
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
@@ -227,8 +237,9 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     <div className="space-y-6">
       <header className="space-y-4">
         <BackLink href="/tournaments">Tournaments</BackLink>
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
+        {/* phones: title, then a row of numbers; desktop: numbers and actions sit at the right */}
+        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
+          <div className="min-w-0 space-y-2 md:flex-1">
             <div className="flex flex-wrap gap-2">
               {t.status === "live" ? <LiveBadge /> :
                 <Pill tone={t.status === "open" ? "brand" : t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
@@ -242,6 +253,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             <h1 className="text-[28px] font-bold leading-tight tracking-tight md:text-[38px]">{t.name}</h1>
             <p className="text-[15px] text-ink-2">{fmtDateRange(t.starts_on, t.ends_on)} · {t.venue || "Hyderabad"}</p>
           </div>
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
           <div className="flex gap-6">
             <div><div className="score text-3xl font-bold leading-none">{allEntries.filter((e) => e.status === "confirmed").length}</div><div className="text-xs text-ink-2">teams</div></div>
             <div><div className="score text-3xl font-bold leading-none">{categories.length}</div><div className="text-xs text-ink-2">{categories.length === 1 ? "category" : "categories"}</div></div>
@@ -250,11 +262,15 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           {!!foodOpen && t.status !== "submitted" && t.status !== "cancelled" && (
             <ButtonLink variant={open ? "secondary" : "primary"} href={`/tournaments/${t.id}/food`}>Order food</ButtonLink>
           )}
+          {/* on phones the "Registration is open" card below carries this button */}
           {canRegister && (
-            <ButtonLink href={me.signed_in ? `/tournaments/${t.id}/register` : `/login?next=/tournaments/${t.id}/register`}>
-              {me.signed_in ? "Register" : "Sign in to register"}
-            </ButtonLink>
+            <span className="hidden md:inline-flex">
+              <ButtonLink href={me.signed_in ? `/tournaments/${t.id}/register` : `/login?next=/tournaments/${t.id}/register`}>
+                {me.signed_in ? "Register" : "Sign in to register"}
+              </ButtonLink>
+            </span>
           )}
+          </div>
         </div>
       </header>
 

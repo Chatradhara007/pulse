@@ -5,6 +5,7 @@ import { RallyHero } from "@/components/rally-game";
 import { TOURNAMENT_SELECT, TournamentCard, type TournamentRow } from "@/components/tournament-card";
 import {
   ButtonLink, Section,
+  FilterChips,
 } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
 import { asSport, SPORT_LABEL, SPORTS } from "@/lib/sports";
@@ -54,14 +55,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
     <div className="space-y-10 md:space-y-12">
       {/* hero */}
       <section className="relative overflow-hidden rounded-3xl border border-line bg-surface">
-        <RallyHero className="absolute hidden md:block -right-6 -bottom-16 h-[300px] w-[164px] text-brand opacity-[0.14] transition-opacity hover:opacity-30 md:right-10 md:h-[380px] md:w-[208px]" />
+        <RallyHero className="absolute right-5 top-4 h-[80px] w-[44px] text-brand opacity-25 transition-opacity hover:opacity-40 md:right-10 md:top-1/2 md:h-[280px] md:w-[154px] md:-translate-y-1/2 md:opacity-[0.14] md:hover:opacity-30" />
         <div className="pointer-events-none relative px-5 py-8 md:px-10 md:py-14">
           <div className="space-y-5">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-ink-3">Hyderabad padel</p>
             <h1 className="max-w-lg text-balance text-[clamp(28px,9vw,34px)] font-bold leading-[1.05] tracking-tight md:text-[52px]">Every court. Every point. Live.</h1>
             <div className="pointer-events-auto flex flex-wrap gap-2 [&>a]:max-w-full">
               <ButtonLink href="/tournaments">Find a tournament</ButtonLink>
-              {me.is_host ? <ButtonLink href="/host/new" variant="secondary">+ New tournament</ButtonLink>
+              {me.is_host ? <ButtonLink href="/host" variant="secondary">Host dashboard</ButtonLink>
                 : null}
             </div>
           </div>
@@ -71,11 +72,9 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
       <GettingStarted signedIn={me.signed_in} hasProfile={!!me.player_id} />
 
       <Section title="Live now">
-        <div className="mb-4 flex max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1 [scrollbar-width:none] sm:inline-flex" role="tablist" aria-label="Sport">
-          {([[null, "All"], ...SPORTS.map((k) => [k, SPORT_LABEL[k]] as const)] as const).map(([k, label]) => (
-            <Link key={label} href={k ? `/?sport=${k}` : "/"} scroll={false} role="tab" aria-selected={sport === k}
-              className={`inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-lg px-4 text-sm font-semibold transition ${sport === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink"}`}>{label}</Link>
-          ))}
+        <div className="mb-4">
+          <FilterChips label="Sport" items={[{ key: "all", text: "All", active: !sport, href: "/" },
+            ...SPORTS.map((k) => ({ key: k, text: SPORT_LABEL[k], active: sport === k, href: `/?sport=${k}` }))]} />
         </div>
         <LiveMatches key={sport ?? "all"} initial={(live.data ?? []) as unknown as MatchRow[]} scope={{ kind: "live" }} showTournament sport={sport}
           empty={{ title: `No ${sport ? SPORT_LABEL[sport] + " " : ""}matches live right now`, body: "This list fills in by itself the moment a match starts. No need to refresh." }} />

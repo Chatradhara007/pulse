@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { CountUp } from "@/components/count-up";
-import { Avatar, Card, cx, Empty, inputCls, PageHeader, Pill } from "@/components/ui";
+import { Avatar, Card, cx, Empty, FilterChips, inputCls, LinkTabs, PageHeader, Pill } from "@/components/ui";
 import { RATINGS_PUBLIC } from "@/lib/flags";
 import {
   type Division, fmtDate, fmtRating, type Level, plural, ratingRange, SEEDABLE_SD,
@@ -22,17 +22,8 @@ export default async function LeaderboardPage(props: PageProps<"/leaderboard">) 
 
 /** Padel / Pickleball / Badminton switch, shared by every board. Padel is the default, so it needs no parameter. */
 function SportTabs({ sport }: { sport: Sport }) {
-  return (
-    <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Sport">
-      {SPORTS.map((k) => (
-        <Link key={k} href={k === "padel" ? "/leaderboard" : `/leaderboard?sport=${k}`} role="tab" aria-selected={sport === k}
-          className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
-            sport === k ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
-          {SPORT_LABEL[k]}
-        </Link>
-      ))}
-    </div>
-  );
+  return <LinkTabs label="Sport" items={SPORTS.map((k) => ({
+    key: k, text: SPORT_LABEL[k], active: sport === k, href: k === "padel" ? "/leaderboard" : `/leaderboard?sport=${k}` }))} />;
 }
 
 // ── while ratings are hidden: ranked by results ─────────────────────────────
@@ -73,22 +64,17 @@ async function ResultsBoard({ searchParams, sport }: PageProps<"/leaderboard"> &
     <div className="space-y-6">
       <PageHeader title="Leaderboard" sub={matches ? `Ranked by matches won across ${plural(matches, `${SPORT_LABEL[sport]} match`, `${SPORT_LABEL[sport]} matches`)}` : undefined} />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="space-y-4">
         <SportTabs sport={sport} />
-        <div className="inline-flex rounded-xl border border-line bg-surface p-1" role="tablist" aria-label="Players">
-          {GROUPS.map((x) => (
-            <Link key={x.key} href={`/leaderboard?${sport !== "padel" ? `sport=${sport}&` : ""}g=${x.key}${q ? `&q=${encodeURIComponent(q)}` : ""}`} role="tab" aria-selected={g === x.key}
-              className={cx("inline-flex min-h-9 items-center rounded-lg px-4 text-sm font-semibold transition",
-                g === x.key ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
-              {x.label}
-            </Link>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <FilterChips label="Players" items={GROUPS.map((x) => ({ key: x.key, text: x.label, active: g === x.key,
+            href: `/leaderboard?${sport !== "padel" ? `sport=${sport}&` : ""}g=${x.key}${q ? `&q=${encodeURIComponent(q)}` : ""}` }))} />
+          <form className="w-full sm:w-64" action="/leaderboard">
+            {sport !== "padel" && <input type="hidden" name="sport" value={sport} />}
+            <input type="hidden" name="g" value={g} />
+            <input name="q" defaultValue={q} placeholder="Search players" className={cx(inputCls, "h-9 min-h-0 rounded-full py-0 text-sm")} aria-label="Search players" />
+          </form>
         </div>
-        <form className="min-w-56 flex-1" action="/leaderboard">
-          {sport !== "padel" && <input type="hidden" name="sport" value={sport} />}
-          <input type="hidden" name="g" value={g} />
-          <input name="q" defaultValue={q} placeholder="Search players" className={inputCls} aria-label="Search players" />
-        </form>
       </div>
 
       {sport !== "padel" && (
@@ -235,24 +221,25 @@ async function RatingBoard({ searchParams }: PageProps<"/leaderboard">) {
         ? `Updated ${fmtDate(run.finished_at)}`
         : `${plural(board.length, "player")} rated ${lv} · ${plural(run.n_matches ?? 0, "rated match", "rated matches")} · updated ${fmtDate(run.finished_at)}`) : undefined} />
 
-      <div className="space-y-3">
+      <div className="space-y-4">
+        <SportTabs sport="padel" />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <SportTabs sport="padel" />
-          <form className="w-full sm:w-60" action="/leaderboard">
+          <div className="flex flex-wrap items-center gap-3">
+            <FilterChips label="Players" items={GENDER_TABS.map((x) => ({
+              key: x.d, text: x.label, active: d === x.d, href: `/leaderboard?d=${x.d}${q ? `&q=${encodeURIComponent(q)}` : ""}` }))} />
+            <span className="hidden h-5 w-px bg-line sm:block" aria-hidden />
+            <FilterChips label="Level" items={LEVELS.map((x) => ({
+              key: x, text: x, active: lv === x, href: `/leaderboard?d=${d}&l=${x}${q ? `&q=${encodeURIComponent(q)}` : ""}` }))} />
+          </div>
+          <form className="w-full sm:w-64" action="/leaderboard">
             <input type="hidden" name="d" value={d} />
             <input type="hidden" name="l" value={lv} />
-            <input name="q" defaultValue={q} placeholder="Search players" className={cx(inputCls, "min-h-10")} aria-label="Search players" />
+            <input name="q" defaultValue={q} placeholder="Search players" className={cx(inputCls, "h-9 min-h-0 rounded-full py-0 text-sm")} aria-label="Search players" />
           </form>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented label="Players" items={GENDER_TABS.map((x) => ({
-            key: x.d, text: x.label, active: d === x.d, href: `/leaderboard?d=${x.d}${q ? `&q=${encodeURIComponent(q)}` : ""}` }))} />
-          <Segmented label="Level" items={LEVELS.map((x) => ({
-            key: x, text: x, active: lv === x, href: `/leaderboard?d=${d}&l=${x}${q ? `&q=${encodeURIComponent(q)}` : ""}` }))} />
-        </div>
-        <p className="text-xs text-ink-3">
-          Ranked within {lv} only. Levels are rated separately, so ratings don&apos;t compare across them.
-          {allProvisional && <> <Pill tone="warn">Early days</Pill> Ranges are wide until more matches are played.</>}
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+          {allProvisional && <Pill tone="warn">Early days</Pill>}
+          <span>Ranked within {lv} only{allProvisional ? "; ranges narrow as more matches are played" : ""}.</span>
         </p>
       </div>
 
@@ -274,21 +261,6 @@ type BoardRow = {
 };
 const rankLabel = (r: BoardRow) => `${r.tied ? "=" : ""}${r.rank}`;
 const recordLabel = (r: BoardRow) => (r.won == null ? plural(r.matches, "match", "matches") : `${r.won}–${r.lost} · ${r.winPct}% won`);
-
-/** A compact segmented switch: the small sibling of SportTabs. */
-function Segmented({ label, items }: { label: string; items: { key: string; text: string; active: boolean; href: string }[] }) {
-  return (
-    <div className="inline-flex rounded-lg border border-line bg-surface p-0.5" role="tablist" aria-label={label}>
-      {items.map((x) => (
-        <Link key={x.key} href={x.href} role="tab" aria-selected={x.active}
-          className={cx("inline-flex min-h-8 items-center rounded-md px-3 text-[13px] font-semibold transition",
-            x.active ? "bg-ink text-bg" : "text-ink-2 hover:text-ink")}>
-          {x.text}
-        </Link>
-      ))}
-    </div>
-  );
-}
 
 function RatingPodium({ rows }: { rows: BoardRow[] }) {
   const order = [rows[1]!, rows[0]!, rows[2]!];   // the leader stands in the middle
