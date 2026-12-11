@@ -155,8 +155,8 @@ export default async function ManageTournament({ params, searchParams }: PagePro
   const announceTo = new Set(all.filter((e) => ["confirmed", "waitlisted", "solo_pool", "pending_partner"].includes(e.status))
     .flatMap((e) => e.entry_players.filter((p) => p.active).map((p) => p.player_id))).size;
   const sentAnnouncements = tab === "announce"
-    ? await supabase.from("tournament_announcements").select("id, title, body, recipients, created_at").eq("tournament_id", id).order("created_at", { ascending: false }).limit(20)
-    : { data: [] as { id: string; title: string; body: string; recipients: number; created_at: string }[] };
+    ? await supabase.from("tournament_announcements").select("id, title, body, recipients, created_at, include_new").eq("tournament_id", id).order("created_at", { ascending: false }).limit(20)
+    : { data: [] as { id: string; title: string; body: string; recipients: number; created_at: string; include_new: boolean }[] };
   const published = drawList.filter((d) => d.status === "published").length;
   const step = stepIndex(t.status, published);
   const now = Date.now();
@@ -349,7 +349,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
                   <li key={a.id} className="rounded-xl border border-line p-3">
                     <p className="font-semibold">{a.title}</p>
                     <p className="mt-0.5 whitespace-pre-line text-sm text-ink-2">{a.body}</p>
-                    <p className="mt-1.5 text-xs text-ink-3">{fmtDateTime(a.created_at)} · sent to {a.recipients} {a.recipients === 1 ? "player" : "players"}</p>
+                    <p className="mt-1.5 text-xs text-ink-3">{fmtDateTime(a.created_at)} · sent to {a.recipients} {a.recipients === 1 ? "player" : "players"}{a.include_new ? " · new players get it too" : ""}</p>
                   </li>
                 ))}
               </ul>

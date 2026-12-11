@@ -506,13 +506,13 @@ isOneToOne: false
                   Relationships: []
                 },"tournament_announcements": {
                   Row: {
-                    "id": string,"tournament_id": string,"posted_by": string | null,"title": string,"body": string,"recipients": number,"created_at": string
+                    "include_new": boolean,"id": string,"tournament_id": string,"posted_by": string | null,"title": string,"body": string,"recipients": number,"created_at": string
                   }
                   Insert: {
-                    "id"?: string,"tournament_id": string,"posted_by"?: string | null,"title": string,"body": string,"recipients"?: number,"created_at"?: string
+                    "include_new"?: boolean,"id"?: string,"tournament_id": string,"posted_by"?: string | null,"title": string,"body": string,"recipients"?: number,"created_at"?: string
                   }
                   Update: {
-                    "id"?: string,"tournament_id"?: string,"posted_by"?: string | null,"title"?: string,"body"?: string,"recipients"?: number,"created_at"?: string
+                    "include_new"?: boolean,"id"?: string,"tournament_id"?: string,"posted_by"?: string | null,"title"?: string,"body"?: string,"recipients"?: number,"created_at"?: string
                   }
                   Relationships: []
                 },"partner_requests": {
@@ -1096,7 +1096,7 @@ isOneToOne: false
 "clear_notifications":
 { Args: { "p_ids"?: number[] }; Returns: number },
 "post_announcement":
-{ Args: { "p_tournament": string,"p_title": string,"p_body": string }; Returns: number },
+{ Args: { "p_tournament": string,"p_title": string,"p_body": string,"p_include_new"?: boolean }; Returns: number },
 "is_entrant_of":
 { Args: { "p_tournament": string }; Returns: boolean },
 "player_results_by_level":
