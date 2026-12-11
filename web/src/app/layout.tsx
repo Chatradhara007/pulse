@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Oswald } from "next/font/google";
 import { cookies } from "next/headers";
 import { Footer } from "@/components/footer";
+import { IntroLoader } from "@/components/intro-loader";
 import { BottomNav, TopNav } from "@/components/nav";
 import { NavDepthTracker } from "@/components/smart-back";
 import { createClient } from "@/lib/supabase/server";
@@ -45,6 +46,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en-IN" data-theme={mode} className={`${body.variable} ${scoreFace.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
+        <IntroLoader />
         <TopNav theme={mode} isHost={me.is_host} isAdmin={me.is_admin} isScorer={me.is_scorer} isFoodPartner={!!me.is_food_partner} signedIn={me.signed_in} playerId={me.player_id} initials={initials} />
         {/* pb-24 clears the fixed BottomNav (min-h-14 + safe-area-inset-bottom on notched
             phones can run past 90px) so the last bit of content on a page isn't hidden behind it */}

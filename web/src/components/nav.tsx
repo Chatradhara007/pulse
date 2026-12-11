@@ -110,7 +110,9 @@ export function TopNav({ isHost, isAdmin, isScorer, isFoodPartner = false, signe
     <header className="sticky top-0 z-30 border-b border-line bg-nav/90 backdrop-blur">
       <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 md:px-6">
         <Link href="/" className="flex items-center gap-2 justify-self-start font-black tracking-tight">
-          <span className="inline-block h-[26px] w-[26px] rounded-full bg-ball shadow-[inset_-5px_-3px_0_rgba(13,15,17,0.25)]" aria-hidden />
+          {/* same file as the intro ball, so the intro lands on it pixel for pixel */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/pulse-ball.png" alt="" width={30} height={30} className="h-[30px] w-[30px]" data-pulse-logo />
           <span className="text-lg font-bold tracking-[0.08em]">PULSE</span>
         </Link>
 
