@@ -12,7 +12,6 @@ const STEPS = [
 export function GettingStarted({ signedIn, hasProfile }: { signedIn: boolean; hasProfile: boolean }) {
   if (signedIn && hasProfile) return null;
   const current = signedIn ? 1 : 0;
-<<<<<<< HEAD
   const cta = signedIn ? { href: "/me/profile" } : { href: "/login" };
   return (
     <Card className="p-4 md:px-5">
@@ -34,31 +33,6 @@ export function GettingStarted({ signedIn, hasProfile }: { signedIn: boolean; ha
         </span>
         <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
       </Link>
-=======
-  const cta = signedIn ? { href: "/me/profile", label: "Set up my profile" } : { href: "/login", label: "Sign in" };
-  return (
-    <Card className="space-y-4 p-5 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold tracking-tight md:text-xl">New to Pulse? Four steps</h2>
-        <Link href={cta.href} className="inline-flex min-h-10 items-center rounded-[10px] bg-brand px-4 text-sm font-semibold text-brand-ink hover:brightness-110">
-          {cta.label}
-        </Link>
-      </div>
-      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className={cx("flex gap-3 rounded-xl p-3", i === current ? "bg-brand-soft" : i < current ? "opacity-60" : "")}>
-            <span className={cx("score grid h-7 w-7 shrink-0 place-items-center rounded-full text-base font-bold",
-              i < current ? "bg-brand text-brand-ink" : i === current ? "bg-ink text-bg" : "border border-line text-ink-3")}>
-              {i < current ? "✓" : i + 1}
-            </span>
-            <span className="min-w-0 space-y-0.5">
-              <span className="block text-[15px] font-semibold">{s.title}</span>
-              <span className="block text-[13px] text-ink-2">{s.body}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
->>>>>>> 3e3bfabeba71a4356a29e0989733a0f2128b2203
     </Card>
   );
 }

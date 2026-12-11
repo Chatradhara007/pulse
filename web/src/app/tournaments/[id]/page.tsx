@@ -40,7 +40,6 @@ export async function generateMetadata({ params }: PageProps<"/tournaments/[id]"
 export default async function TournamentPage({ params, searchParams }: PageProps<"/tournaments/[id]">) {
   const [{ id }, sp, supabase, me] = await Promise.all([params, searchParams, createClient(), getWhoami()]);
 
-<<<<<<< HEAD
   // everything for the page loads in one go (the tournament itself included)
   const [{ data: t }, { data: meRow }, cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }, announcements] = await Promise.all([
     supabase.from("tournaments")
@@ -49,14 +48,6 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     me.player_id
       ? supabase.from("players").select("gender").eq("id", me.player_id).maybeSingle()
       : Promise.resolve({ data: null as { gender: string | null } | null }),
-=======
-  const { data: t } = await supabase.from("tournaments")
-    .select("id, name, venue, description, starts_on, ends_on, status, recognised, registration_closes_at, host_user, stream_url, cancel_reason, sport, pb_system")
-    .eq("id", id).maybeSingle();
-  if (!t) notFound();
-
-  const [cats, entries, matches, draws, courts, { data: sponsorRows }, { count: foodOpen }, announcements] = await Promise.all([
->>>>>>> 3e3bfabeba71a4356a29e0989733a0f2128b2203
     supabase.from("tournament_categories").select("id, division, level, max_teams, entry_fee, format, scoring, ladder_range").eq("tournament_id", id),
     supabase.from("entries")
       .select("id, category_id, status, created_at, entry_players(player_id, active, players(id, full_name))")
@@ -246,14 +237,9 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     <div className="space-y-6">
       <header className="space-y-4">
         <BackLink href="/tournaments">Tournaments</BackLink>
-<<<<<<< HEAD
         {/* phones: title, then a row of numbers; desktop: numbers and actions sit at the right */}
         <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0 space-y-2 md:flex-1">
-=======
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-0 flex-1 space-y-2">
->>>>>>> 3e3bfabeba71a4356a29e0989733a0f2128b2203
             <div className="flex flex-wrap gap-2">
               {t.status === "live" ? <LiveBadge /> :
                 <Pill tone={t.status === "open" ? "brand" : t.status === "cancelled" ? "danger" : "neutral"}>{STATUS_LABEL[t.status]}</Pill>}
