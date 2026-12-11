@@ -3,12 +3,20 @@
 import { useState } from "react";
 import { Button, Card, Field, inputCls, Notice } from "@/components/ui";
 
+/** Digits only, 10 of them. Accepts a pasted +91 / 91 / 0 prefix. */
+const tenDigits = (v: string) => {
+  let d = v.replace(/\D/g, "");
+  if (v.trim().startsWith("+91") || (d.length === 12 && d.startsWith("91"))) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+  return d.slice(0, 10);
+};
+
 type Initial = { full_name: string; phone: string; club: string; city: string; usual_venue: string; gstin: string; billing_name: string } | null;
 
 /** Saves the host details, then hands over to Razorpay (via /api/host/checkout). */
 export function DetailsForm({ plan, email, initial }: { plan: string; email: string; initial: Initial }) {
   const [f, setF] = useState({
-    full_name: initial?.full_name ?? "", phone: initial?.phone ?? "", club: initial?.club ?? "", city: initial?.city ?? "Hyderabad",
+    full_name: initial?.full_name ?? "", phone: tenDigits(initial?.phone ?? ""), club: initial?.club ?? "", city: initial?.city ?? "Hyderabad",
     usual_venue: initial?.usual_venue ?? "", gstin: initial?.gstin ?? "", billing_name: initial?.billing_name ?? "",
   });
   const [busy, setBusy] = useState(false);
@@ -46,9 +54,13 @@ export function DetailsForm({ plan, email, initial }: { plan: string; email: str
           <Field label="Full name">
             <input className={inputCls} required minLength={2} maxLength={100} autoComplete="name" value={f.full_name} onChange={set("full_name")} />
           </Field>
-          <Field label="WhatsApp number" hint="Used for host support and payment receipts.">
-            <input className={inputCls} required type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210"
-              pattern="[+0-9\s\-()]{10,20}" value={f.phone} onChange={set("phone")} />
+          <Field label="WhatsApp number" hint="10 digits. Used for host support and payment receipts.">
+            <span className="flex items-stretch gap-2">
+              <span className="flex items-center rounded-[10px] border border-line bg-surface-2 px-3 text-ink-2" aria-hidden>+91</span>
+              <input className={inputCls} required type="tel" inputMode="numeric" autoComplete="tel-national" placeholder="9876543210"
+                pattern="[0-9]{10}" title="Enter a 10-digit mobile number" value={f.phone}
+                onChange={(e) => setF({ ...f, phone: tenDigits(e.target.value) })} />
+            </span>
           </Field>
           <Field label="Gmail (host access goes here)">
             <input className={inputCls} value={email} readOnly disabled />
