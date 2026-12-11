@@ -1,4 +1,4 @@
-import { Card, Icon, ICONS } from "@/components/ui";
+import { ButtonLink, Card, Icon, ICONS } from "@/components/ui";
 import { getWhoami } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { type Plan, PlanPicker } from "./plans";
@@ -27,6 +27,9 @@ export default async function RegisterHostPage() {
     .select("code, name, blurb, price_inr, tournament_quota, duration_days, billing, features, recommended, sort")
     .eq("active", true).order("sort");
   const plans = (data ?? []) as Plan[];
+  // A host with a plan that still works is told so, so nobody pays twice by accident.
+  const { data: mine } = me.signed_in ? await supabase.rpc("my_host_plan") : { data: null };
+  const current = (mine as { next?: { plan_name: string; slots_left: number | null; days_left: number | null } | null } | null)?.next ?? null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-10 md:space-y-12">
@@ -34,6 +37,20 @@ export default async function RegisterHostPage() {
         <h1 className="text-[26px] font-extrabold leading-[1.1] tracking-[-0.02em] md:text-[56px] md:leading-[1.05] md:tracking-[-0.03em]">Pick a plan for how often you host</h1>
         <p className="text-sm text-ink-2 md:text-lg">Run one tournament or a full season. Launch prices are live now.</p>
       </header>
+
+      {current && (
+        <Card className="flex flex-wrap items-center gap-4 border-brand p-5">
+          <span className="grid h-10 w-10 place-items-center rounded-full bg-ball text-[#0d0f11]"><Icon d={ICONS.check} className="h-5 w-5" /></span>
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">You already have an active plan: {current.plan_name}</p>
+            <p className="text-sm text-ink-2">
+              {current.slots_left == null ? "Unlimited tournaments" : `${current.slots_left} ${current.slots_left === 1 ? "tournament" : "tournaments"} left`}
+              {current.days_left == null ? ", no end date." : `, ${current.days_left} ${current.days_left === 1 ? "day" : "days"} left.`} You don&apos;t need to buy another one.
+            </p>
+          </div>
+          <ButtonLink href="/host/new" className="rounded-full">Create a tournament</ButtonLink>
+        </Card>
+      )}
 
       {plans.length ? <PlanPicker plans={plans} signedIn={me.signed_in} />
         : <Card className="p-6 text-center text-ink-2">Plans aren&apos;t available right now. Please check back soon.</Card>}

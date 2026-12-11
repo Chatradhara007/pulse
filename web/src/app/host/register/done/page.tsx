@@ -17,7 +17,25 @@ export default async function HostDonePage({ searchParams }: PageProps<"/host/re
   const sp = await searchParams;
   const appId = typeof sp.app === "string" ? sp.app : "";
   const me = await getWhoami();
-  if (!me.signed_in) redirect(`/login?next=${encodeURIComponent(`/host/register/done?app=${appId}`)}`);
+  if (!me.signed_in) {
+    // Coming back from Razorpay without a session: don't bounce to the login screen (it looks
+    // like the payment signed them out). Access is granted by the webhook either way.
+    const back = `/login?next=${encodeURIComponent(`/host/register/done?app=${appId}`)}`;
+    return (
+      <div className="mx-auto max-w-xl space-y-6 pt-4">
+        <Card className="space-y-5 p-6 text-center md:p-8">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ball text-[#0d0f11]"><Icon d={ICONS.check} className="h-7 w-7" /></span>
+          <div className="space-y-2">
+            <h1 className="text-[26px] font-bold leading-tight tracking-tight">
+              {sp.razorpay_payment_link_status === "paid" ? "Payment received." : "Back from payment."}
+            </h1>
+            <p className="text-ink-2">Sign in again to see your host plan. Host access switches on by itself once the payment is confirmed.</p>
+          </div>
+          <ButtonLink href={back} className="w-full rounded-full">Sign in to continue</ButtonLink>
+        </Card>
+      </div>
+    );
+  }
   const userId = (await getUserId()) ?? "";
 
   const supabase = await createClient();
