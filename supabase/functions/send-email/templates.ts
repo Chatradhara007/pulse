@@ -67,8 +67,8 @@ ${x.amount ? `<p style="margin:0;font-family:${NUM};font-size:40px;line-height:1
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px">
 <tr><td bgcolor="${C.dark}" style="background:${C.dark};border-radius:20px 20px 0 0;padding:24px 28px 26px">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-<td width="20" height="20" bgcolor="${C.ball}" style="width:20px;height:20px;border-radius:50%;font-size:0;line-height:0">&nbsp;</td>
-<td style="padding-left:10px;font-size:16px;font-weight:800;letter-spacing:.1em;color:${C.onDark}">PULSE</td></tr></table>
+<td width="28" style="font-size:0;line-height:0"><img src="${esc(site)}/pulse-ball.png" width="28" height="28" alt="" style="display:block;border:0"></td>
+<td style="padding-left:8px;font-size:16px;font-weight:800;letter-spacing:.1em;color:${C.onDark}">PULSE</td></tr></table>
 ${eyebrow}<h1 style="margin:0;font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:800;color:${C.onDark}">${esc(title)}</h1>
 </td></tr>
 <tr><td bgcolor="${C.card}" style="background:${C.card};border-radius:0 0 20px 20px;padding:26px 28px 28px">${body}${receipt}${rules}${btn}</td></tr>
