@@ -51,7 +51,7 @@ Partner requests and confirmations are sent from your domain.
 2. **Domains → Add domain** → `<your-domain>` → region **ap-south-1** if offered.
 3. Resend shows 3–4 DNS records (MX, TXT for SPF, TXT for DKIM). Add them exactly at your domain registrar (GoDaddy, Namecheap, Cloudflare and so on). They usually verify within an hour.
 4. **API Keys → Create** → name `pulse-prod`, permission *Sending access* → send me the key privately.
-5. Tell me the "from" address you want, for example `PULSE Padel <no-reply@pulsepadel.in>`.
+5. Tell me the "from" address you want, for example `PULSE <no-reply@pulsepadel.in>`.
 
 ### A4. Website hosting (Vercel), about 10 minutes
 
@@ -91,7 +91,7 @@ select vault.create_secret('<random JOB_SECRET>', 'job_secret');
 # 4. secrets the functions read
 npx supabase secrets set JOB_SECRET=<same random value> \
   SITE_URL=https://<your-domain> RESEND_API_KEY=<resend key> \
-  EMAIL_FROM="PULSE Padel <no-reply@<your-domain>>"
+  EMAIL_FROM="PULSE <no-reply@<your-domain>>"
 
 # 5. deploy the rating engine and email sender
 npx supabase functions deploy rating-job send-email
