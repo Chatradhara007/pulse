@@ -4,12 +4,14 @@ import { getUserId, getWhoami } from "@/lib/auth";
 import { fmtDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { AutoRefresh } from "./auto-refresh";
+import { RefreshOnce } from "./refresh-once";
 
 export const metadata = { title: "Payment · Host on PULSE" };
 
 /**
- * Razorpay sends the buyer back here. This page never grants anything: it only
- * shows what the webhook has done, and refreshes until the plan is active.
+ * Razorpay sends the buyer back here. While the checkout is unpaid, each load
+ * asks razorpay-reconcile to check with Razorpay (the URL itself is never
+ * trusted), and the page refreshes until the plan is active.
  */
 export default async function HostDonePage({ searchParams }: PageProps<"/host/register/done">) {
   const sp = await searchParams;
@@ -19,11 +21,20 @@ export default async function HostDonePage({ searchParams }: PageProps<"/host/re
   const userId = (await getUserId()) ?? "";
 
   const supabase = await createClient();
-  const { data: app } = appId
-    ? await supabase.from("host_applications").select("id, status, plan_code, amount_inr")
-        .eq("id", appId).eq("user_id", userId).maybeSingle()
-    : { data: null };
+  // `cols` differs between the two reads on purpose: Next.js reuses an identical
+  // GET within one render, which would hide a plan switched on in between.
+  const load = async (cols: string) => (appId
+    ? (await supabase.from("host_applications").select(cols)
+        .eq("id", appId).eq("user_id", userId).maybeSingle()).data as { id: string; status: string; plan_code: string; amount_inr: number } | null
+    : null);
+  let app = await load("id, status, plan_code, amount_inr");
   if (!app) redirect("/host/register");
+  if (app.status === "pending") {
+    // Don't wait for Razorpay's webhook: ask Razorpay directly (razorpay-reconcile).
+    // A failure here only means we wait for the webhook or the 5-minute sweep.
+    await supabase.functions.invoke("razorpay-reconcile", { body: { application_id: app.id } }).catch(() => null);
+    app = (await load("id, status, plan_code, amount_inr, paid_at")) ?? app;
+  }
   const { data: plan } = await supabase.from("host_plans").select("name").eq("code", app.plan_code).maybeSingle();
   const planName = plan?.name ?? app.plan_code;
 
@@ -37,6 +48,7 @@ export default async function HostDonePage({ searchParams }: PageProps<"/host/re
     <div className="mx-auto max-w-xl space-y-6 pt-4">
       {app.status === "paid" ? (
         <Card className="space-y-5 p-6 text-center md:p-8">
+          <RefreshOnce id={app.id} />
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ball text-[#0d0f11]"><Icon d={ICONS.check} className="h-7 w-7" /></span>
           <div className="space-y-2">
             <h1 className="text-[28px] font-bold leading-tight tracking-tight">You&apos;re a host.</h1>

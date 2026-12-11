@@ -439,3 +439,8 @@ verify_jwt = false
 # the function checks that signature itself.
 [functions.razorpay-webhook]
 verify_jwt = false
+
+# Called by pg_cron (x-job-secret) and by the signed-in host from the "done"
+# page; the function checks both itself, so the gateway JWT check is off.
+[functions.razorpay-reconcile]
+verify_jwt = false

@@ -357,13 +357,13 @@ isOneToOne: false
                   ]
                 },"host_applications": {
                   Row: {
-                    "id": string,"user_id": string,"email": string,"plan_code": string,"amount_inr": number,"full_name": string,"phone": string,"club": string,"city": string,"usual_venue": string,"gstin": string,"billing_name": string,"status": string,"payment_link_id": string | null,"payment_link_url": string | null,"created_at": string,"paid_at": string | null
+                    "last_reconciled_at": string | null,"id": string,"user_id": string,"email": string,"plan_code": string,"amount_inr": number,"full_name": string,"phone": string,"club": string,"city": string,"usual_venue": string,"gstin": string,"billing_name": string,"status": string,"payment_link_id": string | null,"payment_link_url": string | null,"created_at": string,"paid_at": string | null
                   }
                   Insert: {
-                    "id"?: string,"user_id": string,"email": string,"plan_code": string,"amount_inr": number,"full_name": string,"phone": string,"club": string,"city": string,"usual_venue"?: string,"gstin"?: string,"billing_name"?: string,"status"?: string,"payment_link_id"?: string | null,"payment_link_url"?: string | null,"created_at"?: string,"paid_at"?: string | null
+                    "last_reconciled_at"?: string | null,"id"?: string,"user_id": string,"email": string,"plan_code": string,"amount_inr": number,"full_name": string,"phone": string,"club": string,"city": string,"usual_venue"?: string,"gstin"?: string,"billing_name"?: string,"status"?: string,"payment_link_id"?: string | null,"payment_link_url"?: string | null,"created_at"?: string,"paid_at"?: string | null
                   }
                   Update: {
-                    "id"?: string,"user_id"?: string,"email"?: string,"plan_code"?: string,"amount_inr"?: number,"full_name"?: string,"phone"?: string,"club"?: string,"city"?: string,"usual_venue"?: string,"gstin"?: string,"billing_name"?: string,"status"?: string,"payment_link_id"?: string | null,"payment_link_url"?: string | null,"created_at"?: string,"paid_at"?: string | null
+                    "last_reconciled_at"?: string | null,"id"?: string,"user_id"?: string,"email"?: string,"plan_code"?: string,"amount_inr"?: number,"full_name"?: string,"phone"?: string,"club"?: string,"city"?: string,"usual_venue"?: string,"gstin"?: string,"billing_name"?: string,"status"?: string,"payment_link_id"?: string | null,"payment_link_url"?: string | null,"created_at"?: string,"paid_at"?: string | null
                   }
                   Relationships: [
                     
@@ -390,6 +390,19 @@ isOneToOne: false
                   }
                   Update: {
                     "id"?: string,"email"?: string,"user_id"?: string | null,"plan_code"?: string,"tournament_quota"?: number | null,"starts_at"?: string,"ends_at"?: string | null,"application_id"?: string | null,"payment_id"?: string | null,"amount_inr"?: number,"revoked_at"?: string | null,"revoked_by"?: string | null,"ended_notified_at"?: string | null,"created_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"payment_issues": {
+                  Row: {
+                    "id": number,"application_id": string | null,"payment_id": string,"problem": string,"created_at": string
+                  }
+                  Insert: {
+                    "id"?: number,"application_id"?: string | null,"payment_id"?: string,"problem": string,"created_at"?: string
+                  }
+                  Update: {
+                    "id"?: number,"application_id"?: string | null,"payment_id"?: string,"problem"?: string,"created_at"?: string
                   }
                   Relationships: [
                     
@@ -1352,7 +1365,7 @@ isOneToOne: false
 { Args: { "p_application": string,"p_link_id": string,"p_url": string }; Returns: undefined
                            },
 "activate_host_subscription":
-{ Args: { "p_application": string,"p_payment_id": string,"p_amount_paise": number }; Returns: Json
+{ Args: { "p_application": string,"p_payment_id": string,"p_amount_paise": number,"p_paid_at"?: string | null }; Returns: Json
                            },
 "admin_mark_host_paid":
 { Args: { "p_application": string,"p_reason": string }; Returns: Json

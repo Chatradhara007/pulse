@@ -121,6 +121,13 @@ export function render(template: string, d: Data, site: string): Rendered {
         `Payment reference: ${esc(d.payment_id)}`,
       ], { label: "Create a tournament", href: `${site}/host/new` });
     }
+    case "admin_payment_issue":
+      return mk(`Payment needs a look: ${d.buyer ?? "unknown checkout"}`, "A host payment needs a person", [
+        `<b>${esc(d.problem)}</b>`,
+        `Buyer: ${esc(d.name)} · ${esc(d.buyer)} · ${esc(d.phone)}. Plan ${esc(d.plan)}, ₹${esc(d.amount)}.`,
+        `Razorpay payment: ${esc(d.payment_id)} · checkout ${esc(d.application_id)}`,
+        "Check the payment in the Razorpay dashboard. If the money arrived, press Mark paid; if it was paid twice, refund one.",
+      ], { label: "Open host checkouts", href: `${site}/admin/hosts` });
     case "host_access_ended":
       return mk(`Your ${d.plan} host plan has ended`, "Your host plan has ended", [
         `Your <b>${esc(d.plan)}</b> plan has run its course and all its tournaments are ended. Your tournaments and results stay on PULSE.`,
