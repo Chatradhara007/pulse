@@ -124,7 +124,8 @@ export function Brands({ tournament, sponsors }: {
       {sent && (
         <Card className="flex flex-wrap items-center gap-3 border-brand/40 p-4">
           <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-brand" aria-hidden>✓</span>
-          <div className="min-w-0 flex-1">
+          {/* min width: on phones the buttons drop to their own line instead of crushing this text */}
+          <div className="min-w-[12rem] flex-1">
             <p className="font-semibold">Invite ready for {sent.brand}</p>
             <p className="text-sm text-ink-2">{sent.emailed ? "Emailed. Send it on WhatsApp too so they see it sooner." : "Send it on WhatsApp or share the link."}</p>
           </div>

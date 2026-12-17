@@ -394,7 +394,7 @@ export default async function ManageTournament({ params, searchParams }: PagePro
             const row = (e: HostEntry, i: number) => (
               <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-sm">
                 <span className="w-5 font-bold text-ink-3 tabular">{i + 1}</span>
-                <span className="min-w-0 flex-1">
+                <span className="min-w-[12rem] flex-1">
                   {e.entry_players.filter((p) => p.active).map((p) => {
                     const ct = contact.get(p.player_id);
                     return (

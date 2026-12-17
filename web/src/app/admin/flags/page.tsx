@@ -31,7 +31,7 @@ export default async function FlagsPage() {
         <Card className="divide-y divide-line">
           {rows.map((f) => (
             <div key={f.player_id} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[12rem] flex-1">
                 <Link href={`/admin/players/${f.player_id}`} className="font-semibold hover:underline">{f.players.full_name}</Link>
                 <p className="text-xs text-ink-3">
                   Rated {fmtRating(f.rating)}: entered {LABEL[f.entered] ?? f.entered}, plays like {LABEL[f.belongs_at] ?? f.belongs_at} (+{Number(f.excess).toFixed(2)})
