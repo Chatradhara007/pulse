@@ -208,12 +208,13 @@ export function TournamentForm() {
         )}
       </Card>
 
-      <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4 md:bottom-4">
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">{f.name.trim() || "New tournament"}</p>
-          <p className="text-sm text-ink-2">{summary} · saved as a private draft</p>
+      {/* Phones: one-line summary above a full-width button; wider screens: side by side. */}
+      <div className="sticky bottom-20 z-10 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 shadow-lg md:bottom-4 md:flex-row md:items-center md:gap-3 md:p-4">
+        <div className="min-w-0 md:flex-1">
+          <p className="truncate text-sm font-semibold md:text-base">{f.name.trim() || "New tournament"}</p>
+          <p className="truncate text-xs text-ink-2 md:text-sm">{summary} · saved as a private draft</p>
         </div>
-        <Button type="submit" disabled={busy || checking || !chosen.length}>{busy ? "Creating…" : checking ? "Checking…" : "Create draft"}</Button>
+        <Button type="submit" className="w-full md:w-auto" disabled={busy || checking || !chosen.length}>{busy ? "Creating…" : checking ? "Checking…" : "Create draft"}</Button>
       </div>
       {dialog}
     </form>

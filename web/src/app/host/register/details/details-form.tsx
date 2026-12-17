@@ -100,9 +100,13 @@ export function DetailsForm({ plan, email, initial }: { plan: string; email: str
         </div>
       </Card>
 
-      <div className="sticky bottom-20 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4 md:bottom-4">
-        <p className="min-w-0 flex-1 text-sm text-ink-2">Next: secure payment with Razorpay. You&apos;ll come straight back here.</p>
-        <Button type="submit" disabled={busy}>{busy ? "Opening payment…" : "Continue to payment"}</Button>
+      {/* Phones: short note above a full-width button, so the bar stays small and the text never
+          gets squeezed into a narrow column. Wider screens: note and button side by side. */}
+      <div className="sticky bottom-20 z-10 flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3 shadow-lg md:bottom-4 md:flex-row md:items-center md:gap-3 md:p-4">
+        <p className="text-center text-xs text-ink-2 md:min-w-0 md:flex-1 md:text-left md:text-sm">
+          Next: secure payment with Razorpay.<span className="hidden md:inline"> You&apos;ll come straight back here.</span>
+        </p>
+        <Button type="submit" disabled={busy} className="w-full md:w-auto">{busy ? "Opening payment…" : "Continue to payment"}</Button>
       </div>
     </form>
   );
