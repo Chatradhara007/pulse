@@ -1,0 +1,84 @@
+{
+  "image_size": [
+    1280,
+    720
+  ],
+  "points": {
+    "far_corner_left": [
+      495,
+      171
+    ],
+    "far_corner_right": [
+      751,
+      170.3
+    ],
+    "far_service_left": [
+      474,
+      191.7
+    ],
+    "far_service_right": [
+      770.7,
+      190.7
+    ],
+    "far_T": [
+      621.7,
+      190.7
+    ],
+    "net_centre": [
+      621.3,
+      270.7
+    ],
+    "net_left": [
+      395.7,
+      270
+    ],
+    "net_right": [
+      848.3,
+      269
+    ],
+    "near_service_left": [
+      120.8,
+      540
+    ],
+    "near_service_right": [
+      1120.4,
+      540.4
+    ],
+    "near_T": [
+      618.7,
+      540.5
+    ]
+  },
+  "ignore": [],
+  "H": [
+    [
+      207.5104247334748,
+      224.22612784462143,
+      -430.32155348014504
+    ],
+    [
+      -0.89629490102048,
+      15.988141832298204,
+      1083.4131037936982
+    ],
+    [
+      -0.0017752676823214605,
+      0.3594193429449853,
+      1.0
+    ]
+  ],
+  "error_px": 0.7434468865394592,
+  "point_errors": {
+    "far_corner_left": 0.4,
+    "far_corner_right": 0.9,
+    "far_service_left": 1.4,
+    "far_service_right": 1.1,
+    "far_T": 0.6,
+    "net_centre": 0.5,
+    "net_left": 1.4,
+    "net_right": 1.3,
+    "near_service_left": 0.2,
+    "near_service_right": 0.0,
+    "near_T": 0.3
+  }
+}

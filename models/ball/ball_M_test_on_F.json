@@ -1,0 +1,16 @@
+{
+  "frames_tested": 15311,
+  "labelled_frames": 12682,
+  "hit_within_5px_pct": 79.97,
+  "hit_within_10px_pct": 91.41,
+  "missed_pct": 3.82,
+  "wrong_place_pct": 4.77,
+  "fires_on_unlabelled_pct": 33.66,
+  "error_px_median": 2.8,
+  "f1_within_5px": 0.834,
+  "gate_f1_085": false,
+  "threshold": 0.5,
+  "stride": 3,
+  "checkpoint": "C:\\Users\\CHATRADHARA\\Downloads\\pulse-data\\ball\\run1\\best.pt",
+  "seconds": 931.2
+}

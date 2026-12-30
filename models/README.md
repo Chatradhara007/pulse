@@ -1,0 +1,50 @@
+# Trained models
+
+Trained on PadelTracker100 (CC BY 4.0, Bada-Nerin et al., Data in Brief 2026: two 2022 World Padel Tour
+Barcelona finals, one broadcast camera). Anyone sharing these models must credit that dataset.
+
+| File | What it is | Measured |
+|---|---|---|
+| `ball/ball_M.pt` | Ball model (3-frame U-Net, 512x288), trained on the men's final only | Tested on the whole women's final, which it never saw: 79.97% of labelled frames within 5 px, 91.41% within 10 px, F1 0.834 at threshold 0.5 (`ball/ball_M_test_on_F.json`). Fires on 33.7% of frames with no labelled ball |
+| `ball/ball_M_log.json` | Its training log, 20 epochs | |
+| `shots/shots.pt` | Shot model used by `match-analytics` | See `match-analytics/README.md` and `shots/train.log` |
+| `shots/shots_Monly.pt`, `shots/shots_Fonly.pt` | Shot models trained on one match each, for honest testing on the other | `shots/train.log` |
+
+These numbers are on professional broadcast video. On amateur club footage the ball was found in only 7–49% of
+frames, so expect worse results on a new court until the model is trained on footage from it.
+
+## Use them
+
+    cd match-analytics
+    python -m ma.run match.mp4 --calibration calibrations/court.json --points points.csv --out work/match1 \
+        --ball ../models/ball/ball_M.pt --shots ../models/shots/shots.pt --model yolo11m.pt
+
+`yolo11m.pt` is not here: Ultralytics downloads it on first use (AGPL-3.0).
+
+## Train the ball model on your own footage
+
+1. Label the ball in your video in COCO JSON, the same format as PadelTracker100: one `Ball` box per frame
+   where the ball is visible (CVAT exports this). Frames without a box count as "no ball".
+2. Cut the frames the model needs (about 1 GB per 20k labelled frames):
+
+       python perception/ball/prepare.py --video my_match.mp4 --labels my_match_ball.json --out data/ball_mine
+
+3. Train on the GPU. Start from our model instead of from zero:
+
+       python perception/ball/train.py --data data/ball_mine --out runs/ball_mine --epochs 12 --workers 10 \
+           --resume models/ball/ball_M.pt
+
+   `--resume` continues the saved epoch count, so set `--epochs` above 20. On Windows set
+   `PYTHONIOENCODING=utf-8` first.
+4. Test it on a match it never saw, never on the one it trained on:
+
+       python perception/ball/evaluate.py --video other_match.mp4 --labels other_match_ball.json \
+           --checkpoint runs/ball_mine/best.pt --out runs/ball_mine/test
+
+## Train the shot model
+
+    cd match-analytics
+    python tools/train_shots.py --data <data folder> --out <data folder>/shots/shots.pt
+
+It needs the PadelTracker100 labels converted by `tools/padeltracker/convert.py`. See the docstring at the top of
+`tools/train_shots.py`.

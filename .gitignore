@@ -37,6 +37,7 @@ tools/parity/fixtures/
 # Model weights, match videos and pipeline outputs live in object storage, not git
 *.pt
 *.onnx
+!models/**/*.pt
 *.engine
 *.mp4
 *.avi

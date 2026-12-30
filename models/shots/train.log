@@ -1,0 +1,72 @@
+M: 166 tracks, 471 hits tied to a player, 4 not
+F: 143 tracks, 461 hits tied to a player, 1 not
+train men, test women {
+ "threshold": 0.45,
+ "hits": 461,
+ "found_pct": 92.8,
+ "correct_alarms_pct": 88.2,
+ "f1": 0.905,
+ "right_player_pct": 92.8,
+ "right_shot_pct": 78.9,
+ "confusion": {
+  "backhand -> MISSED": 9,
+  "backhand -> backhand": 98,
+  "backhand -> forehand": 6,
+  "backhand -> other": 8,
+  "backhand -> overhead": 3,
+  "forehand -> MISSED": 7,
+  "forehand -> backhand": 19,
+  "forehand -> forehand": 112,
+  "forehand -> other": 8,
+  "forehand -> overhead": 5,
+  "forehand -> serve": 1,
+  "other -> MISSED": 9,
+  "other -> backhand": 11,
+  "other -> forehand": 11,
+  "other -> other": 3,
+  "overhead -> MISSED": 3,
+  "overhead -> backhand": 4,
+  "overhead -> forehand": 5,
+  "overhead -> other": 2,
+  "overhead -> overhead": 101,
+  "serve -> MISSED": 5,
+  "serve -> backhand": 2,
+  "serve -> forehand": 4,
+  "serve -> other": 1,
+  "serve -> serve": 22
+ }
+}
+train women, test men {
+ "threshold": 0.5,
+ "hits": 471,
+ "found_pct": 95.3,
+ "correct_alarms_pct": 92.0,
+ "f1": 0.936,
+ "right_player_pct": 94.2,
+ "right_shot_pct": 76.2,
+ "confusion": {
+  "backhand -> MISSED": 4,
+  "backhand -> backhand": 128,
+  "backhand -> forehand": 20,
+  "backhand -> other": 2,
+  "backhand -> overhead": 3,
+  "forehand -> MISSED": 9,
+  "forehand -> backhand": 25,
+  "forehand -> forehand": 101,
+  "forehand -> other": 3,
+  "forehand -> overhead": 2,
+  "other -> MISSED": 3,
+  "other -> backhand": 14,
+  "other -> forehand": 11,
+  "other -> overhead": 4,
+  "overhead -> MISSED": 2,
+  "overhead -> backhand": 5,
+  "overhead -> forehand": 9,
+  "overhead -> other": 1,
+  "overhead -> overhead": 83,
+  "serve -> MISSED": 4,
+  "serve -> forehand": 7,
+  "serve -> serve": 28
+ }
+}
+saved C:/Users/CHATRADHARA/Downloads/pulse-data/shots/shots.pt

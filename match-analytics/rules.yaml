@@ -1,0 +1,22 @@
+# Every number that decides what a player is told. A padel coach should review this file.
+# Distances in metres, times in seconds.
+version: draft-1
+rally: {max_gap_s: 4.0, min_hits: 1, maybe_serve: 0.2, serve_gap_s: 1.8, lead_s: 1.0, tail_s: 1.8}
+zones: {net_m: 4.0, back_m: 7.0}              # distance from the net: net < 4 < middle < 7 < back
+pair:  {split_m: 3.5, middle_gap_m: 7.0, hold_s: 1.2}
+swing: {late_wrist: 0.12}                     # not used for advice until a coach has checked it
+mistakes:                                     # shown when it happened at least this often
+  min_times: 3
+  net_error:    {weight: 3.0}               # a lost point counts more than a position
+  out_error:    {weight: 3.0}
+  middle_court: {weight: 0.6}
+  split_pair:   {weight: 0.8}
+  open_middle:  {weight: 0.8}
+rating:                                       # 0-100. `at`: value worth 50 points, `step`: change worth 15
+  weights: {shots: 0.35, errors: 0.20, position: 0.20, movement: 0.15, teamwork: 0.10}
+  shots:    {at: 0.80, step: 0.06}            # share of the player's shots that came back over and kept or won the rally
+  errors:   {at: 0.12, step: -0.05}           # share of shots that ended the rally without going over the net
+  position: {at: 0.40, step: -0.10}           # share of opponents' hits met while standing in the middle zone
+  movement: {at: 45.0, step: 10.0}            # metres per minute in rallies
+  teamwork: {at: 0.25, step: -0.08}           # share of rally time one was up and the other back
+  min_shots: 30                               # below this the rating is marked provisional
