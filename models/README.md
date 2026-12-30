@@ -7,11 +7,15 @@ Barcelona finals, one broadcast camera). Anyone sharing these models must credit
 |---|---|---|
 | `ball/ball_M.pt` | Ball model (3-frame U-Net, 512x288), trained on the men's final only | Tested on the whole women's final, which it never saw: 79.97% of labelled frames within 5 px, 91.41% within 10 px, F1 0.834 at threshold 0.5 (`ball/ball_M_test_on_F.json`). Fires on 33.7% of frames with no labelled ball |
 | `ball/ball_M_log.json` | Its training log, 20 epochs | |
+| `ball/ball_F.pt` | Same model, trained on the women's final only, 12 epochs, resumed once after epoch 4 | Tested on the labelled part of the men's final (up to frame 21,408), which it never saw: 76.85% within 5 px, 86.9% within 10 px, F1 0.813 (`ball/ball_F_test_on_M.json`). Fires on 42.5% of frames with no labelled ball |
+| `ball/ball_F_log.json` | Its training log | |
 | `shots/shots.pt` | Shot model used by `match-analytics` | See `match-analytics/README.md` and `shots/train.log` |
 | `shots/shots_Monly.pt`, `shots/shots_Fonly.pt` | Shot models trained on one match each, for honest testing on the other | `shots/train.log` |
 
 These numbers are on professional broadcast video. On amateur club footage the ball was found in only 7–49% of
 frames, so expect worse results on a new court until the model is trained on footage from it.
+
+`ball_M.pt` and `ball_F.pt` were tested on different matches, so these numbers do not show which is better. Compare them on the same hand-checked clip of your own footage.
 
 ## Use them
 
