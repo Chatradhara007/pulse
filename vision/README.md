@@ -45,14 +45,33 @@ python -m venv .venv && .venv\Scripts\activate        # Windows (macOS/Linux: so
 pip install -r requirements.txt
 ```
 
-## Run it on a match
+## Match reports for the website (the normal way)
+
+Filming, file names and calibration: [docs/CAPTURE_GUIDE.md](../docs/CAPTURE_GUIDE.md). The host asks
+for a report on the match page; this worker makes it.
+
+```bash
+set SUPABASE_URL=https://<project>.supabase.co
+set SUPABASE_SERVICE_ROLE_KEY=...            # secret: only on this computer, never in git
+set PULSE_MEDIA=E:\pulse-media
+python -m pulse_vision.worker --model yolo11m.pt --device 0
+```
+
+It finds the players, measures movement, places every scored point on the video (`sync.py`), cuts one
+clip per point if all four players agreed (`clips.py`) and publishes. Detections are kept in
+`PULSE_MEDIA/work/<match id>`, so a second run is quick. Thresholds are in `config/rating_config.yaml`.
+Use the stock `yolo11m.pt`, not `yolo11mtrained.pt`, which finds fewer players.
+
+`python vision/tests/local_demo.py setup <folder>` puts a simulated filmed match on the **local** site.
+
+## Run the steps by hand
 
 ```bash
 # 1. calibrate this camera (a window opens; follow the prompts at the bottom)
 python -m pulse_vision.calibrate match.mp4 --out court1.json --at 60 --preset deccan
 
 # 2. detect people (GPU: --device 0; Mac: --device mps; slow on CPU)
-python -m pulse_vision.detect match.mp4 --model yolo11m_crowdhuman.pt --out work/detections.jsonl --device 0
+python -m pulse_vision.detect match.mp4 --model yolo11m.pt --out work/detections.jsonl --device 0
 
 # 3. analyse (names optional; see players.json below)
 python -m pulse_vision.analyze work/detections.jsonl --calibration court1.json --out work/analysis \
@@ -88,8 +107,9 @@ If both teams wear similar shirts, the change of ends can't be read from colour
   distance within 20%, and finds 12 of 12 rallies. Sample output is in `examples/simulated/output/`.
 - **Database:** the upload function and its access rules have database tests
   (`supabase/tests/database/14_match_analysis.test.sql`).
-- **Not yet run on real video.** The detector has not been run here (no GPU or video in this
-  environment). The first real run is the real test. Send me `analysis.json` and the check video.
+- **Website chain:** consent, report, clips and deletion run end to end on the local site with simulated
+  footage (`web/e2e/match-report.spec.ts`).
+- **Not yet run on a real match we filmed.** Clip timing, distances and calibration are unproven until then.
 
 ## Accuracy notes for this camera
 
@@ -105,9 +125,25 @@ If both teams wear similar shirts, the change of ends can't be read from colour
 - **YOLO11 (Ultralytics):** AGPL-3.0, and that applies to weights trained from it. For a
   closed commercial service you would generally need an Ultralytics Enterprise licence,
   or a detector under a permissive licence (YOLOX, RTMDet, RT-DETR; Apache-2.0).
-  `detect.py` is the only file that touches the detector, so swapping it is contained.
+  `detector.py` is the only file that touches the detector, so swapping it is contained.
 - **Everything else here** uses OpenCV, NumPy, SciPy and Matplotlib (permissive licences).
 - This is not legal advice. Check it with a lawyer before launch.
+
+### Detector comparison (25 Dec 2026)
+
+120 frames spread over one hand-labelled pro match (PadelTracker100, `2022_BCN_FinalF_1`), laptop RTX GPU:
+
+| Detector | Licence | Input, confidence | Players found | All four found | Extra boxes near court, per frame | Frames/s |
+|---|---|---|---|---|---|---|
+| `yolo11m.pt` | AGPL-3.0 | 1280, 0.25 | 100% | 100% | 1.9 | 26 |
+| `ustc-community/dfine-large-obj2coco-e25` | Apache-2.0 | 960, 0.55 | 99.8% | 99.2% | 1.3 | 13 |
+| `PekingU/rtdetr_v2_r50vd` | Apache-2.0 | 960, 0.25 | 89.8% | 64.2% | 12.1 | 14 |
+| `PekingU/rtdetr_r50vd_coco_o365` | Apache-2.0 | 960, 0.25 | 78.8% | 29.2% | 8.8 | not measured alone |
+
+"Found" = overlap of 0.3 or more with the label. At the stricter 0.5 used by the 98% gate, YOLO11m gets
+96.9% and D-FINE less (95.4% at confidence 0.25), mostly because the labels draw the box differently. One broadcast match only:
+repeat this on our own footage before choosing. To use D-FINE:
+`python -m pulse_vision.worker --model ustc-community/dfine-large-obj2coco-e25 --device 0` (needs `pip install transformers`).
 
 ## Phase 2 (next)
 

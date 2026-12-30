@@ -7,8 +7,10 @@
 # Units: metres, seconds, km/h, m/s. Court: X 0-10 sidewall to sidewall,
 # Y 0-20 back glass to back glass, net at Y = 10.
 
-version: "2026.11.0"
+version: "2026.12.0"
 changelog:
+  - "2026.12.0 · movement, report and highlights sections for the first match report; the movement
+    code now reads its net zone from here (3.0 m, was 4.0 m in code)"
   - "2026.11.0 · first version from the build plan §17.3, plus per-level thresholds (V13),
     speed bands (V14), score-log sync (V10, V11) and venue quality baselines (V1)"
 
@@ -37,6 +39,38 @@ score_sync:                    # volunteer score log -> video (V10, V11)
   tap_tolerance_s: 3.0
   reanchor_every: game         # re-sync at the first serve of every game
   gap_flag_s: 60
+
+  sync_search_step_s: 0.25         # step when searching where the score log sits on the video
+  min_sync_matched_share: 0.60     # share of taps that must land on the end of a rally
+  max_sync_rival_share: 0.90       # a second alignment this close to the best = ambiguous, ask the host
+  reanchor_points: 25              # each game is placed with this many points around it
+  prompt_end_quantile: 0.20        # movement stops late, never early: trust the prompt ends
+  max_point_s: 90                  # a longer "point" means a missed tap
+  fallback_point_s: 10             # clip length when no movement marks the start of the point
+
+movement:                      # vision/pulse_vision/stats.py
+  max_gap_s: 1.0                   # fill gaps in a track up to this long
+  rally_start_ms: 1.1              # median player speed that starts / stops a rally
+  rally_stop_ms: 0.6
+  rally_min_s: 3.0
+  rally_merge_gap_s: 2.0
+  side_by_side_max_stagger_m: 1.5
+
+report:                        # what is good enough to show a player
+  min_seen_share: 0.60             # of the match; below it the app says "not enough data"
+  min_ends_confidence: 0.30        # below it we cannot tell which team was at which end
+
+clips:
+  pad_before_s: 2.0
+  pad_after_s: 1.5
+  height_px: 720
+  crf: 24
+  keep_audio: false                # courtside talk is personal data; off unless legal review says otherwise
+
+highlights:
+  count: 8
+  weights: { length: 0.40, movement: 0.25, pressure: 0.35 }
+  pressure: { match_won: 1.0, set_won: 0.9, golden_point: 0.9, break_point: 0.7, "30_40": 0.7, tiebreak: 0.6, none: 0.0 }
 
 tracking:
   players_on_court: 4

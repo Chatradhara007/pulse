@@ -33,7 +33,7 @@ function pointOp(scoring: Scoring, sets: [number, number][], pts: string, side: 
   if (mine === "40") return theirs === "40" ? pack("AD", "40") : { type: "game", side };
   return pack(LADDER[Math.min(3, LADDER.indexOf(mine) + 1)] ?? "15", theirs);
 }
-type Op = { type: string; side?: "a" | "b"; points?: string; sets?: [number, number][]; confirm_other?: boolean };
+type Op = { type: string; side?: "a" | "b"; points?: string; sets?: [number, number][]; confirm_other?: boolean; tapped_at?: string };
 type LastChange = { kind: string; by: string | null; device_id: string | null; at: string } | null;
 
 const KIND_LABEL: Record<string, string> = {
@@ -176,7 +176,10 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
   function tap(op: Op) {
     setErr(null);
     // base version = what this device last saw from the server (+ its own queued taps)
-    setQueue((q) => [...q, { clientId: crypto.randomUUID(), op, baseVersion: q.length ? q[0]!.baseVersion : server.version }]);
+    // tapped_at = when the scorer touched the screen. A tap queued without signal reaches the server
+    // later, and the video clips are cut from this time (vision/pulse_vision/sync.py).
+    const timed: Op = { ...op, tapped_at: new Date().toISOString() };
+    setQueue((q) => [...q, { clientId: crypto.randomUUID(), op: timed, baseVersion: q.length ? q[0]!.baseVersion : server.version }]);
   }
 
   // What Undo would take back, so the scorer never undoes someone else's tap blind.
@@ -199,7 +202,7 @@ export function ScoringConsole({ initial, locked, canResult, players, sides, cou
     setErr(null);
     const { data, error } = await supabase.rpc("apply_score", {
       p_match: initial.id, p_client_id: crypto.randomUUID(),
-      p_op: { ...op, device_id: dev.current, expected_version: server.version },
+      p_op: { ...op, tapped_at: new Date().toISOString(), device_id: dev.current, expected_version: server.version },
     });
     if (!error) keep(data);
     if (error?.code === "PT412" && op.type === "undo" && !op.confirm_other) {

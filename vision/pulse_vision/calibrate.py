@@ -14,11 +14,14 @@ real lines, and saves the calibration (pixels, homography, error).
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from pathlib import Path
 
 import cv2
 
 from .court import DECCAN_BROADCAST_IGNORE_1343x760, LANDMARKS, Calibration
+from .settings import code_version, config
 
 ORDER = ["near_T", "far_T", "net_left", "net_right", "net_centre", "far_service_left", "far_service_right",
          "near_service_left", "near_service_right", "far_corner_left", "far_corner_right",
@@ -59,6 +62,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="where to save the calibration JSON")
     ap.add_argument("--at", type=float, default=10.0, help="seconds into the video to take the frame from")
     ap.add_argument("--preset", choices=["deccan"], help="ignore the Deccan broadcast scoreboard and logos")
+    ap.add_argument("--court-id", help="PULSE court id: also writes <out>_pulse.json to paste on the host's court page")
     a = ap.parse_args(argv)
 
     frame = cv2.imread(a.video) if a.video.lower().endswith((".png", ".jpg", ".jpeg")) else grab_frame(a.video, a.at)
@@ -103,6 +107,10 @@ def main(argv=None):
         ignore = [(int(x1 * sx), int(y1 * sy), int(x2 * sx), int(y2 * sy)) for x1, y1, x2, y2 in DECCAN_BROADCAST_IGNORE_1343x760]
     cal = Calibration((w, h), pts, ignore).fit()
     cal.save(a.out)
+    if a.court_id:
+        contract = Path(a.out).with_name(Path(a.out).stem + "_pulse.json")
+        contract.write_text(json.dumps(cal.to_contract(a.court_id, code_version(), config()["version"]), indent=1))
+        print(f"Saved {contract} (error on the floor: {cal.reproj_error_m():.2f} m)")
     check = a.out.rsplit(".", 1)[0] + "_check.png"
     cv2.imwrite(check, cal.draw(frame))
     print(f"Saved {a.out}. Mean error {cal.error_px:.1f} px (under ~8 px is good). Check the overlay: {check}")

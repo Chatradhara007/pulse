@@ -140,14 +140,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--video", required=True)
     ap.add_argument("--labels", required=True, help="*_pose.json from PadelTracker100")
-    ap.add_argument("--model", required=True, help="YOLO weights, e.g. vision\\yolo11mtrained.pt")
+    ap.add_argument("--model", required=True, help="YOLO weights (.pt) or a Hugging Face detector")
     ap.add_argument("--out", required=True)
     ap.add_argument("--stride", type=int, default=10, help="test every Nth frame (10 = 3 per second)")
     ap.add_argument("--max-frames", type=int, default=3000, help="stop after this many tested frames (0 = whole video)")
     ap.add_argument("--start-frame", type=int, default=0)
     ap.add_argument("--offset", type=int, default=0, help="add to label frame numbers if video and labels are out of step")
-    ap.add_argument("--imgsz", type=int, default=1280, help="1280 keeps far players detectable")
-    ap.add_argument("--conf", type=float, default=0.25)
+    ap.add_argument("--imgsz", type=int, default=None, help="default 1280 for YOLO, 960 for others; 1280 keeps far players detectable")
+    ap.add_argument("--conf", type=float, default=None, help="default 0.25 for YOLO, 0.55 for others")
     ap.add_argument("--iou", type=float, default=0.5, help="overlap needed to count a player as found")
     ap.add_argument("--far-split", type=float, default=0.5, help="feet above this share of the image height = far court")
     ap.add_argument("--device", default="0", help="'0' for the first GPU, 'cpu' otherwise")
@@ -159,17 +159,16 @@ def main(argv=None):
 
     try:
         import cv2
-        from ultralytics import YOLO
     except ImportError:
-        sys.exit("Install first:  pip install ultralytics opencv-python   (see the README for the GPU build of PyTorch)")
+        sys.exit("Install first:  pip install opencv-python   (see the README for the GPU build of PyTorch)")
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "vision"))
-    from pulse_vision.detect import person_classes            # same person classes as the pipeline
+    from pulse_vision.detector import Detector               # the same detector code as the pipeline
 
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     print("Loading labels…", flush=True)
     labels = load_labels(Path(a.labels))
-    model = YOLO(a.model)
-    classes = person_classes(model, a.classes)
+    model = Detector(a.model, a.device, a.imgsz, a.conf, a.classes, a.agnostic)
+    classes = model.classes
     names = model.names if isinstance(model.names, dict) else dict(enumerate(model.names))
     print(f"Model classes: {names}\nCounted as a person: {[f'{c}={names.get(c)}' for c in classes]}")
     if a.show_classes:
@@ -200,9 +199,7 @@ def main(argv=None):
             ok, frame = cap.retrieve()
             if not ok:
                 break
-            r = model.predict(frame, classes=classes, conf=a.conf, imgsz=a.imgsz, verbose=False, device=a.device,
-                              agnostic_nms=a.agnostic)[0]
-            det = [tuple(b) for b in r.boxes.xyxy.cpu().numpy().tolist()]
+            det = [tuple(b[:4]) for b in model(frame).tolist()]
             m, hit_g, extra = tally.add(idx, gt, det, a.iou, frame.shape[0])
             if writer and tested < a.overlay_frames:
                 for i, g in enumerate(gt):
@@ -231,7 +228,7 @@ def main(argv=None):
 
     s = tally.summary()
     s.update({"video": a.video, "model": a.model, "classes": classes, "agnostic": a.agnostic, "iou_threshold": a.iou,
-              "imgsz": a.imgsz, "conf": a.conf, "stride": a.stride,
+              "imgsz": model.imgsz, "conf": model.conf, "stride": a.stride,
               "seconds": round(time.time() - t0, 1)})
     (out / "summary.json").write_text(json.dumps(s, indent=2))
     with (out / "frames.csv").open("w", newline="") as f:

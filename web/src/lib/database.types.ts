@@ -23,6 +23,42 @@ export type Database = {
           }
         },"public": {
           Tables: {
+                "match_clips": {
+                  Row: {
+                    "id": string,"match_id": string,"rally_id": number,"set_no": number,"game_no": number,"games": number[],"point_score": string,"server": string | null,"winner": string,"leverage": string,"won_set": boolean,"won_match": boolean,"duration_s": number,"highlight_rank": number | null,"storage_path": string
+                  }
+                  Insert: {
+                    "id"?: string,"match_id"?: string,"rally_id"?: number,"set_no"?: number,"game_no"?: number,"games"?: number[],"point_score"?: string,"server"?: string | null,"winner"?: string,"leverage"?: string,"won_set"?: boolean,"won_match"?: boolean,"duration_s"?: number,"highlight_rank"?: number | null,"storage_path"?: string
+                  }
+                  Update: {
+                    "id"?: string,"match_id"?: string,"rally_id"?: number,"set_no"?: number,"game_no"?: number,"games"?: number[],"point_score"?: string,"server"?: string | null,"winner"?: string,"leverage"?: string,"won_set"?: boolean,"won_match"?: boolean,"duration_s"?: number,"highlight_rank"?: number | null,"storage_path"?: string
+                  }
+                  Relationships: []
+                },
+                "player_video_terms": {
+                  Row: {
+                    "player_id": string,"is_minor": boolean,"guardian_name": string | null,"agreed_at": string
+                  }
+                  Insert: {
+                    "player_id"?: string,"is_minor"?: boolean,"guardian_name"?: string | null,"agreed_at"?: string
+                  }
+                  Update: {
+                    "player_id"?: string,"is_minor"?: boolean,"guardian_name"?: string | null,"agreed_at"?: string
+                  }
+                  Relationships: []
+                },
+                "vision_jobs": {
+                  Row: {
+                    "id": string,"match_id": string,"status": string,"stage": string,"error": string | null,"near_team": string,"first_point_end_s": number | null,"attempts": number,"worker": string | null,"version": string | null,"requested_by": string | null,"requested_at": string,"heartbeat_at": string | null,"finished_at": string | null
+                  }
+                  Insert: {
+                    "id"?: string,"match_id"?: string,"status"?: string,"stage"?: string,"error"?: string | null,"near_team"?: string,"first_point_end_s"?: number | null,"attempts"?: number,"worker"?: string | null,"version"?: string | null,"requested_by"?: string | null,"requested_at"?: string,"heartbeat_at"?: string | null,"finished_at"?: string | null
+                  }
+                  Update: {
+                    "id"?: string,"match_id"?: string,"status"?: string,"stage"?: string,"error"?: string | null,"near_team"?: string,"first_point_end_s"?: number | null,"attempts"?: number,"worker"?: string | null,"version"?: string | null,"requested_by"?: string | null,"requested_at"?: string,"heartbeat_at"?: string | null,"finished_at"?: string | null
+                  }
+                  Relationships: []
+                },
             "food_items": {
                   Row: {
                     "id": string,"stall_id": string,"name": string,"description": string,"section": string,"veg": boolean,"price": number,"available": boolean,"sort": number,"created_at": string
@@ -924,6 +960,11 @@ isOneToOne: false
                 }
           }
           Functions: {
+                "match_report": { Args: { "p_match": string }; Returns: Json | null },
+                "player_movement": { Args: { "p_player": string }; Returns: { "match_id": string; "played_on": string; "tournament": string; "distance_m": number; "net_share": number; "minutes": number }[] },
+                "log_report_use": { Args: { "p_match": string; "p_kind": string }; Returns: undefined },
+                "set_my_video_choice": { Args: { "p_consent": boolean; "p_is_minor"?: boolean; "p_guardian_name"?: string; "p_public"?: boolean }; Returns: undefined },
+                "request_match_report": { Args: { "p_match": string; "p_near_team": string; "p_video_uri"?: string; "p_first_point_end_s"?: number }; Returns: string },
             "cancel_food_order":
 { Args: { "p_code": string,"p_order": string }; Returns: undefined
                            },

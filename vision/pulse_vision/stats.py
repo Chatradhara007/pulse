@@ -7,12 +7,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from .court import COURT_L, COURT_W, NET_Y, SERVICE
+from .court import COURT_L, COURT_W, NET_Y
+from .settings import config
 
-MAX_GAP_S = 1.0          # fill gaps up to this long by straight-line interpolation
-MAX_STEP_SPEED = 7.0     # m/s: faster steps are tracking noise, not running
-NET_ZONE = 4.0           # metres from the net: "at the net"
-HEAT_BIN = 0.5           # metres per heatmap cell
+_C = config()
+_M = _C["movement"]
+MAX_GAP_S = _M["max_gap_s"]                              # fill gaps up to this long by straight-line interpolation
+MAX_STEP_SPEED = _C["tracking"]["max_step_speed_ms"]     # m/s: faster steps are tracking noise, not running
+NET_ZONE = _C["zones"]["net_max_m"]                      # metres from the net: "at the net"
+BACK_ZONE = _C["zones"]["transition_max_m"]              # beyond this: "at the back"
+SIDE_BY_SIDE = _M["side_by_side_max_stagger_m"]
+HEAT_BIN = 0.5           # metres per heatmap cell (a drawing choice, not a threshold)
 
 
 def fill_gaps(t: np.ndarray, v: np.ndarray, max_gap: float = MAX_GAP_S) -> np.ndarray:
@@ -84,8 +89,8 @@ def zones(y: np.ndarray) -> dict[str, float]:
         return {"net": 0.0, "mid": 0.0, "back": 0.0}
     return {
         "net": float(np.mean(d < NET_ZONE)),
-        "mid": float(np.mean((d >= NET_ZONE) & (d < SERVICE))),
-        "back": float(np.mean(d >= SERVICE)),
+        "mid": float(np.mean((d >= NET_ZONE) & (d < BACK_ZONE))),
+        "back": float(np.mean(d >= BACK_ZONE)),
     }
 
 
@@ -111,8 +116,9 @@ def heatmap(x: np.ndarray, y: np.ndarray, flip_to_near: bool = False) -> np.ndar
     return g / max(1, ok.sum())
 
 
-def rallies(t: np.ndarray, activity: np.ndarray, start: float = 1.1, stop: float = 0.6,
-            min_len: float = 3.0, merge_gap: float = 2.0) -> list[tuple[float, float]]:
+def rallies(t: np.ndarray, activity: np.ndarray, start: float = _M["rally_start_ms"],
+            stop: float = _M["rally_stop_ms"], min_len: float = _M["rally_min_s"],
+            merge_gap: float = _M["rally_merge_gap_s"]) -> list[tuple[float, float]]:
     """Points in play, from how fast the players move (hysteresis on average speed).
     Between points players walk; during a rally they run. An estimate until the
     ball tracker exists; the score timeline from PULSE can confirm the count."""
@@ -150,4 +156,4 @@ def partner_spacing(xa: np.ndarray, ya: np.ndarray, xb: np.ndarray, yb: np.ndarr
     gap = np.hypot(xa[ok] - xb[ok], ya[ok] - yb[ok])
     stagger = np.abs(ya[ok] - yb[ok])
     return {"gap_m": round(float(gap.mean()), 2), "stagger_m": round(float(stagger.mean()), 2),
-            "side_by_side_share": round(float(np.mean(stagger < 1.5)), 3)}
+            "side_by_side_share": round(float(np.mean(stagger < SIDE_BY_SIDE)), 3)}

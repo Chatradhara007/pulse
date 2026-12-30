@@ -21,7 +21,7 @@ const ICON: Record<string, { d: string; tone: string }> = {
 };
 function iconFor(kind: string) {
   if (kind === "partner_request" || kind === "paired") return ICON.partner!;
-  if (kind === "registration_confirmed" || kind === "waitlist_promoted") return ICON.good!;
+  if (kind === "registration_confirmed" || kind === "waitlist_promoted" || kind === "match_report") return ICON.good!;
   if (kind === "registration_waitlisted") return ICON.wait!;
   if (kind === "partner_declined" || kind === "partner_unavailable" || kind === "partner_withdrew") return ICON.bad!;
   if (kind === "announcement") return ICON.announce!;

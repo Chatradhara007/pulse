@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
 from pathlib import Path
 
 import cv2
@@ -98,7 +99,10 @@ class Calibration:
         sx, sy = width / self.image_size[0], height / self.image_size[1]
         c = Calibration((width, height), {k: (x * sx, y * sy) for k, (x, y) in self.points.items()},
                         [(int(a * sx), int(b * sy), int(c_ * sx), int(d * sy)) for a, b, c_, d in self.ignore])
-        return c.fit()
+        if c.points:
+            return c.fit()
+        c.H, c.error_px = (np.diag([sx, sy, 1.0]) @ self._H).tolist(), self.error_px     # from the database: no clicked points
+        return c
 
     def ignored(self, x: float, y: float) -> bool:
         return any(x1 <= x <= x2 and y1 <= y <= y2 for x1, y1, x2, y2 in self.ignore)
@@ -115,6 +119,29 @@ class Calibration:
         c = Calibration(tuple(d["image_size"]), {k: tuple(v) for k, v in d["points"].items()},
                         [tuple(b) for b in d.get("ignore", [])])
         return c.fit()
+
+    # -- PULSE database (court_calibration.v1) --------------------------------
+    def reproj_error_m(self) -> float:
+        """Mean error of the clicked points on the court floor, in metres."""
+        names = [n for n in self.points if n in LANDMARKS]
+        back = self.to_court([self.points[n] for n in names])
+        return float(np.linalg.norm(back - np.array([LANDMARKS[n] for n in names]), axis=1).mean())
+
+    def to_contract(self, court_id: str, code_version: str, config_version: str) -> dict:
+        return {
+            "stamp": {"contract": "court_calibration.v1", "match_id": None, "code_version": code_version,
+                      "model_version": None, "config_version": config_version,
+                      "created_at": datetime.now(timezone.utc).isoformat()},
+            "court_id": court_id, "segment_id": 0, "frame_range": [0, 0],
+            "keypoints_px": [[float(x), float(y), 1.0] for x, y in list(self.points.values())[:12]],
+            "H": np.linalg.inv(self._H).tolist(),            # the contract maps pixel -> metres
+            "glass_px_lines": None, "reproj_error_m": round(self.reproj_error_m(), 4),
+        }
+
+    @staticmethod
+    def from_contract(d: dict, width: int, height: int) -> "Calibration":
+        """width/height: the video's size. The calibration must be made on a frame of the same size."""
+        return Calibration((width, height), {}, H=np.linalg.inv(np.asarray(d["H"], dtype=float)).tolist(), error_px=0.0)
 
     # -- checking by eye -----------------------------------------------------
     def draw(self, frame: np.ndarray, color=(255, 0, 255)) -> np.ndarray:

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LiveMatches } from "@/components/live-matches";
 import { MatchEditor } from "@/components/match-editor";
+import { MatchReport } from "@/components/match-report";
 import { ButtonLink, Card, PageHeader, Section } from "@/components/ui";
 import { getUserId, getWhoami } from "@/lib/auth";
 import { categoryLabel, fmtDate, youtubeId } from "@/lib/format";
@@ -82,6 +83,10 @@ export default async function MatchPage({ params }: PageProps<"/matches/[id]">) 
           </Card>
           <a href={m.video_url!} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-brand">Open on YouTube ↗</a>
         </Section>
+      )}
+
+      {m.status === "final" && m.tournaments?.sport === "padel" && (
+        <MatchReport supabase={supabase} matchId={m.id} teams={{ A: sideName(m, "a", (n) => n.split(" ")[0]!), B: sideName(m, "b", (n) => n.split(" ")[0]!) }} />
       )}
 
       <Section title="Players">

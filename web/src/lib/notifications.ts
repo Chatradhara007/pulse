@@ -26,6 +26,8 @@ export function describeNotice(n: NoticeRow): { title: string; body: string; hre
       return { title: `Team change: ${t}`, body: `For ${d.category}, ${d.out} was replaced by ${d.in}.`, href: at };
     case "announcement":
       return { title: `${t}: ${d.title}`, body: d.body ?? "", href: d.tournament_id ? `/tournaments/${d.tournament_id}#announcements` : "/me" };
+    case "match_report":
+      return { title: "Your match report is ready", body: `Stats and clips from your match at ${t}.`, href: `/matches/${d.match_id}#report` };
     default:
       return { title: "Update", body: t, href: "/me" };
   }

@@ -22,7 +22,7 @@ interface EventRow { id: string; name: string; day: string; partner: string | nu
  */
 export async function PlayerAnalytics({ supabase, playerId, self = false }: { supabase: Client; playerId: string; self?: boolean }) {
   const { data: run } = await supabase.from("current_run_id").select("run_id").maybeSingle();
-  const [ratingRes, allRes, histRes, matchRes] = await Promise.all([
+  const [ratingRes, allRes, histRes, matchRes, moveRes] = await Promise.all([
     supabase.from("current_ratings").select("rating, sd, n_matches, n_partners, seedable, entry_category").eq("player_id", playerId).maybeSingle(),
     supabase.from("current_ratings").select("player_id, rating, entry_category, players!player_ratings_player_id_fkey(gender)").limit(5000),
     run?.run_id
@@ -31,6 +31,7 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
     supabase.from("matches").select(MATCH_SELECT)
       .or(`a1.eq.${playerId},a2.eq.${playerId},b1.eq.${playerId},b2.eq.${playerId}`)
       .eq("status", "final").order("played_on", { ascending: false }).limit(500),
+    supabase.rpc("player_movement", { p_player: playerId }),    // empty unless this viewer may see it
   ]);
 
   const r = ratingRes.data;
@@ -224,6 +225,8 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
         </Card>}
       </div>
 
+      {!!moveRes.data?.length && <Movement rows={moveRes.data} />}
+
       {/* partners */}
       <Section title="Partners">
         {partners.size ? (
@@ -242,6 +245,31 @@ export async function PlayerAnalytics({ supabase, playerId, self = false }: { su
         ) : <Card className="px-5 py-6 text-sm text-ink-2">Partners and the win rate with each one show here.</Card>}
       </Section>
     </div>
+  );
+}
+
+/** Filmed matches, newest first. Per minute, so a short match compares with a long one. */
+function Movement({ rows }: { rows: { match_id: string; played_on: string; tournament: string; distance_m: number; net_share: number; minutes: number }[] }) {
+  return (
+    <Section title="On video">
+      <Card className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="bg-surface-2 text-left text-[11px] uppercase tracking-wide text-ink-3">
+            <tr><th className="px-5 py-2.5 font-semibold">Match</th><th className="px-3 py-2.5 text-right font-semibold">Distance</th><th className="px-3 py-2.5 text-right font-semibold">Per minute</th><th className="px-5 py-2.5 text-right font-semibold">At the net</th></tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.slice(0, 10).map((r) => (
+              <tr key={r.match_id}>
+                <td className="px-5 py-3"><Link href={`/matches/${r.match_id}#report`} className="font-semibold hover:underline">{r.tournament}</Link><div className="text-xs text-ink-3">{fmtDate(r.played_on, { day: "numeric", month: "short" })}</div></td>
+                <td className="score px-3 py-3 text-right">{(r.distance_m / 1000).toFixed(1)} km</td>
+                <td className="score px-3 py-3 text-right font-bold">{r.minutes > 0 ? `${Math.round(r.distance_m / r.minutes)} m` : "–"}</td>
+                <td className="score px-5 py-3 text-right font-bold">{Math.round(r.net_share * 100)}%</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </Section>
   );
 }
 

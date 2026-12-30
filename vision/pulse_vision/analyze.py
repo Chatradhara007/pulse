@@ -23,11 +23,12 @@ from pathlib import Path
 import numpy as np
 
 from . import stats as S
+from .settings import config
 from .court import COURT_W, Calibration
 from .players import SLOTS, Box, Tracker, on_court
 from .teams import auto_segments, manual_segments, team_at
 
-VERSION = "pulse-vision 0.1"
+VERSION = "pulse-vision 0.2"
 
 
 def load_detections(path: str):
@@ -75,23 +76,16 @@ def track(frames: list[dict], cal: Calibration):
     return t, X, Y, LAB, clipped, seen_people
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("detections")
-    ap.add_argument("--calibration", required=True)
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--match-id", default=None, help="PULSE match id this video belongs to")
-    ap.add_argument("--players", default=None, help="players.json with team and player names")
-    ap.add_argument("--near-team", default="A", choices=["A", "B"], help="team at the near end (nearest the camera) at the start")
-    ap.add_argument("--switches", type=float, nargs="*", default=None,
-                    help="seconds at which the teams changed ends; leave out to detect it from shirt colours")
-    a = ap.parse_args(argv)
-
-    meta, frames = load_detections(a.detections)
+def run(detections: str | Path, cal: Calibration, out: str | Path, near_team: str = "A", switches: list[float] | None = None,
+        names: dict | None = None, sides: dict | None = None, match_id: str | None = None,
+        window: tuple[float, float] | None = None) -> dict:
+    """The whole analysis. Writes analysis.json, positions.csv and heatmaps.png to `out` and returns the analysis."""
+    meta, frames = load_detections(str(detections))
+    if window:
+        frames = [f for f in frames if window[0] <= f["t"] <= window[1]]
     if not frames:
-        raise SystemExit("No frames in the detections file")
-    cal = Calibration.load(a.calibration)
-    names = json.loads(Path(a.players).read_text()) if a.players else {}
+        raise ValueError("No frames in the detections file")
+    names = names or sides or {}        # sides: {"A": {"left_slot": "a2", "right_slot": "a1"}, ...} from PULSE
     t, X, Y, LAB, clipped, seen = track(frames, cal)
 
     # clean positions
@@ -101,10 +95,10 @@ def main(argv=None):
     # which team is where, over time
     near_lab = np.nanmean(np.stack([LAB["near_1"], LAB["near_2"]]), axis=0)
     far_lab = np.nanmean(np.stack([LAB["far_1"], LAB["far_2"]]), axis=0)
-    if a.switches is not None:
-        segs, ends_conf, ends_how = manual_segments(float(t[-1]), a.near_team, a.switches), 1.0, "manual"
+    if switches is not None:
+        segs, ends_conf, ends_how = manual_segments(float(t[-1]), near_team, switches), 1.0, "manual"
     else:
-        segs, ends_conf = auto_segments(t, near_lab, far_lab, a.near_team)
+        segs, ends_conf = auto_segments(t, near_lab, far_lab, near_team)
         ends_how = "shirt colour"
 
     # who is who: (team, side). Each slot, in each end-segment, is the player whose side it mostly played.
@@ -127,6 +121,9 @@ def main(argv=None):
                     xs, ys = COURT_W - xs, 20.0 - ys
                 players[key]["x"][m], players[key]["y"][m] = xs, ys
 
+    quality = config()["report"]
+    ends_ok = ends_conf >= quality["min_ends_confidence"]
+
     # numbers per player (positions are now all "near end" coordinates)
     dt = float(np.median(np.diff(t))) if len(t) > 1 else 0.1
     out_players = {}
@@ -139,7 +136,11 @@ def main(argv=None):
         out_players[key] = {
             "team": team, "side": side,
             "name": (names.get(team) or {}).get(side),
+            "slot": (names.get(team) or {}).get(f"{side}_slot"),      # a1 / a2 / b1 / b2 of the PULSE match
             "seen_minutes": round(seen_s / 60, 1),
+            "seen_share": round(float((~np.isnan(x)).mean()), 3),
+            # false = the website says "not enough data" instead of showing a number we don't trust
+            "enough_data": bool(ends_ok and (~np.isnan(x)).mean() >= quality["min_seen_share"]),
             "distance_m": round(S.distance(t, x, y)),
             "avg_moving_speed_ms": round(float(np.nanmean(moving)), 2) if len(moving) else None,
             "top_speed_ms": round(float(np.nanpercentile(sp[~np.isnan(sp)], 98)), 2) if np.isfinite(sp).any() else None,
@@ -160,7 +161,7 @@ def main(argv=None):
     coverage = float(np.mean(seen >= 4))
     analysis = {
         "version": VERSION,
-        "match_id": a.match_id,
+        "match_id": match_id,
         "video": {"file": meta.get("video"), "fps": meta.get("video_fps"), "analysed_fps": round(1 / dt, 2),
                   "from_s": float(t[0]), "to_s": float(t[-1])},
         "calibration": {"error_px": round(cal.error_px or 0, 2), "points": len(cal.points)},
@@ -176,7 +177,7 @@ def main(argv=None):
                          "cols": "player's left → right"},
     }
 
-    out = Path(a.out)
+    out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "analysis.json").write_text(json.dumps(analysis, indent=1))
     # positions at 5 per second (enough for a replay minimap on the website)
@@ -199,6 +200,28 @@ def main(argv=None):
     for key, p in out_players.items():
         print(f"  {p['name'] or key:<22} {p['distance_m']:>5} m   net {p['zones']['net']:.0%}   back {p['zones']['back']:.0%}")
     print(f"Wrote {out / 'analysis.json'}")
+    return analysis
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("detections")
+    ap.add_argument("--calibration", required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--match-id", default=None, help="PULSE match id this video belongs to")
+    ap.add_argument("--players", default=None, help="players.json with team and player names")
+    ap.add_argument("--near-team", default="A", choices=["A", "B"], help="team at the near end (nearest the camera) at the start")
+    ap.add_argument("--switches", type=float, nargs="*", default=None,
+                    help="seconds at which the teams changed ends; leave out to detect it from shirt colours")
+    ap.add_argument("--window", type=float, nargs=2, metavar=("FROM", "TO"),
+                    help="seconds of video that are the match itself; warm-up and handshakes don't count")
+    a = ap.parse_args(argv)
+
+    try:
+        run(a.detections, Calibration.load(a.calibration), a.out, a.near_team, a.switches,
+            names=json.loads(Path(a.players).read_text()) if a.players else None, match_id=a.match_id, window=a.window)
+    except ValueError as e:
+        raise SystemExit(str(e))
 
 
 if __name__ == "__main__":

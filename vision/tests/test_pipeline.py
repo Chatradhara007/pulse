@@ -30,13 +30,14 @@ SWITCH = 150.0
 TEAM_LAB = {"A": (230.0, 120.0, 130.0), "B": (40.0, 128.0, 128.0)}   # white shirts vs black shirts
 
 
-def simulate(seconds: float = 300.0, seed: int = 7):
+def simulate(seconds: float = 300.0, seed: int = 7, play=None):
+    """play: [(start, end)] of the rallies; default is 12 s of play and 14 s of rest."""
     rng = np.random.default_rng(seed)
     cal = Calibration.load(CAL)
     w, h = cal.image_size
     t = np.arange(0, seconds, 1 / FPS)
     # rallies: 12 s of play, 14 s break
-    in_rally = (t % 26) < 12
+    in_rally = (t % 26) < 12 if play is None else np.any([(t >= a) & (t < b) for a, b in play], axis=0)
     homes = {"A-left": (2.8, 7.5), "A-right": (7.2, 7.5), "B-left": (2.8, 7.0), "B-right": (7.2, 7.0)}  # near-end coords
     truth = {}
     for k, (hx, hy) in homes.items():
@@ -88,6 +89,14 @@ def simulate(seconds: float = 300.0, seed: int = 7):
     return t, truth, "\n".join(lines) + "\n", true_rallies
 
 
+def test_database_calibration_can_be_rescaled():
+    cal = Calibration.load(CAL)
+    w, h = cal.image_size
+    back = Calibration.from_contract(cal.to_contract("c", "test0000", "t"), w, h).scaled(w * 2, h * 2)
+    px = np.array([[600.0, 400.0], [900.0, 600.0]])
+    assert np.allclose(back.to_court(px * 2), cal.to_court(px), atol=1e-6)
+
+
 def test_end_to_end():
     t, truth, det, true_rallies = simulate()
     with tempfile.TemporaryDirectory() as d:
@@ -118,7 +127,6 @@ def test_end_to_end():
     # rallies: count close to the truth
     assert abs(a["rally_summary"]["count"] - len(true_rallies)) <= 2, (a["rally_summary"], len(true_rallies))
     assert a["quality"]["all_four_seen_share"] > 0.6
-    return a, true_rallies
 
 
 def test_spectators_ignored():
@@ -134,7 +142,5 @@ def test_spectators_ignored():
 
 if __name__ == "__main__":
     test_spectators_ignored()
-    a, tr = test_end_to_end()
-    print("ends:", a["ends"])
-    print("rallies found:", a["rally_summary"], "true:", len(tr))
+    test_end_to_end()
     print("all tests passed")

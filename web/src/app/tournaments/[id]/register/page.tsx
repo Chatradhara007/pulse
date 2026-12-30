@@ -44,6 +44,9 @@ export default async function RegisterPage({ params }: PageProps<"/tournaments/[
           <Link href={`/tournaments/${id}`} className="mt-1 inline-block font-semibold underline">Back to the tournament</Link>
         </Notice>
       ) : <RegisterWizard tournamentId={id} categories={(cats ?? []) as EligibleCategory[]} myGender={player?.gender ?? "M"} pickleball={t.sport !== "padel"} formats={formats} />}
+      {t.sport === "padel" && (
+        <p className="text-xs text-ink-3">Matches may be filmed. PULSE makes stats and clips of you only if you agree in your <Link href="/me/profile#video" className="font-semibold underline">video settings</Link>.</p>
+      )}
     </div>
   );
 }
