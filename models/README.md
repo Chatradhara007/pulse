@@ -1,5 +1,7 @@
 # Trained models
 
+`ball_levo_court.pt` was also trained on a public YouTube recording: get the league's permission before commercial use.
+
 Trained on PadelTracker100 (CC BY 4.0, Bada-Nerin et al., Data in Brief 2026: two 2022 World Padel Tour
 Barcelona finals, one broadcast camera). Anyone sharing these models must credit that dataset.
 
@@ -9,6 +11,7 @@ Barcelona finals, one broadcast camera). Anyone sharing these models must credit
 | `ball/ball_M_log.json` | Its training log, 20 epochs | |
 | `ball/ball_F.pt` | Same model, trained on the women's final only, 12 epochs, resumed once after epoch 4 | Tested on the labelled part of the men's final (up to frame 21,408), which it never saw: 76.85% within 5 px, 86.9% within 10 px, F1 0.813 (`ball/ball_F_test_on_M.json`). Fires on 42.5% of frames with no labelled ball |
 | `ball/ball_F_log.json` | Its training log | |
+| `ball/ball_levo_court.pt` | `ball_M.pt` fine-tuned on one amateur club match (camera of `calibrations/cal_levo_day1.json`). **Use it only on that court**: never checked on another one | 192 random frames of the same court it was not trained on: moving ball found 98% (`ball_M`: 67%), false alarm with no ball in play 10% (`ball_M`: 86%). "Found" counts balls at least one model saw, so 98% is an upper limit. Labels were made automatically and the frames judged by an AI, not a person |
 | `shots/shots.pt` | Shot model used by `match-analytics` | See `match-analytics/README.md` and `shots/train.log` |
 | `shots/shots_Monly.pt`, `shots/shots_Fonly.pt` | Shot models trained on one match each, for honest testing on the other | `shots/train.log` |
 

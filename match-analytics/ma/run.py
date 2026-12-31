@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import analyse, players, proof, shots, videos
+from . import analyse, players, proof, rally, shots, videos
 from .court import Calibration
 
 NAME = {"serve": "Serve", "forehand": "Forehand", "backhand": "Backhand", "overhead": "Overhead", "volley forehand": "Forehand volley", "volley backhand": "Backhand volley", "other": "Other"}
@@ -88,7 +88,7 @@ def page(a: dict, out: Path, vids: dict) -> None:
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("video"); ap.add_argument("--calibration", required=True); ap.add_argument("--ball", required=True); ap.add_argument("--shots", required=True)
-    ap.add_argument("--out", required=True); ap.add_argument("--model", default="yolo11m.pt"); ap.add_argument("--device", default="0"); ap.add_argument("--names"); ap.add_argument("--points", help="csv: end_s,winner (A = pair near the camera at the start), from the scorer")
+    ap.add_argument("--out", required=True); ap.add_argument("--model", default="yolo11m.pt"); ap.add_argument("--device", default="0"); ap.add_argument("--names"); ap.add_argument("--points", help="csv: end_s,winner[,server] (A or B; A = pair near the camera at the start), from the scorer. With server, shots are found point by point")
     ap.add_argument("--seen", help="perceive.py output made earlier"); ap.add_argument("--start", type=float, default=0); ap.add_argument("--end", type=float); ap.add_argument("--no-videos", action="store_true")
     a = ap.parse_args(argv)
     out, cal = Path(a.out), Calibration.load(a.calibration); out.mkdir(parents=True, exist_ok=True)
@@ -98,8 +98,13 @@ def main(argv=None):
         np.savez_compressed(seen, **watch(a.video, a.ball, a.model, cal, a.device, a.start, a.end))
     d = dict(np.load(seen))
     j = players.join(d, cal)
-    pts = [(float(x["end_s"]), x["winner"]) for x in csv.DictReader(open(a.points))] if a.points else None
-    r = analyse.run(d, j, shots.find(d, shots.ShotModel(a.shots)), cal, a.names.split(",") if a.names else None, pts)
+    rows = list(csv.DictReader(open(a.points))) if a.points else []
+    pts, servers = [(float(x["end_s"]), x["winner"]) for x in rows] or None, [x.get("server") for x in rows]
+    if any(servers) and not all(s in ("A", "B") for s in servers):
+        raise SystemExit("points.csv: the server column must be A or B on every row")
+    model = shots.ShotModel(a.shots)
+    hits = rally.find(d, j, model, pts, servers) if any(servers) else shots.find(d, model)
+    r = analyse.run(d, j, hits, cal, a.names.split(",") if a.names else None, pts)
     P = analyse.paths(d, j)
 
     def media(k: int) -> list:
